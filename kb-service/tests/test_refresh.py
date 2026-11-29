@@ -224,3 +224,44 @@ def test_logout_does_not_kill_access_token(client: TestClient) -> None:
         f"access 在 exp 前被 logout 提前作废了（{r.status_code}）——"
         f"说明实现里去查了 refresh 表，和无状态 JWT 的设计不符：{r.text[:300]}"
     )
+
+
+def test_logout_does_not_revoke_other_users(client: TestClient, db_engine: Engine) -> None:
+    """债⑤·A 靶（W8-D6）：revoke_by_hash 的 UPDATE 丢了 where 就会全表作废。
+
+    两个用户各持一张活票，只有 A logout。之后：
+    - A 的票行 revoked_at 必须非空（logout 生效的证据）；
+    - B 的票行 revoked_at 必须仍为 NULL（旁观者毫发无伤的证据）。
+    删 where 变异 → UPDATE 无 where = 全表 revoke → 第二条断言红。
+    """
+    _, raw_a = _register_and_login(client)
+
+    other = {"email": "bystander@example.com", "password": "correct-horse-9"}
+    assert client.post(REGISTER, json=other).status_code == 201
+    r_other = client.post(LOGIN, json=other)
+    assert r_other.status_code == 200, f"旁观者登录应成功：{r_other.text[:300]}"
+    raw_b = r_other.json()["refresh_token"]
+
+    r = client.post(LOGOUT, json={"refresh_token": raw_a})
+    assert r.status_code == 204, f"A 退出应成功：{r.text[:300]}"
+
+    fresh = sessionmaker(bind=db_engine, expire_on_commit=False)()
+    try:
+        row_a = fresh.scalar(
+            select(RefreshToken).where(RefreshToken.token_hash == refresh_token_hash(raw_a))
+        )
+        row_b = fresh.scalar(
+            select(RefreshToken).where(RefreshToken.token_hash == refresh_token_hash(raw_b))
+        )
+    finally:
+        fresh.close()
+
+    assert row_a is not None, "A 的票行查无此票——logout 测的票没落库，测不到靶"
+    assert row_a.revoked_at is not None, (
+        "A 的票行没被标 revoked——logout 本身没生效，这条测试测不到靶"
+    )
+    assert row_b is not None, "B 的票行查无此票——旁观者的票没落库"
+    assert row_b.revoked_at is None, (
+        f"B 的票 revoked_at={row_b.revoked_at!r}——revoke_by_hash 的 UPDATE 把别人的票"
+        "也作废了，疑似 where 条件丢失导致全表更新（债⑤·A 靶）"
+    )
