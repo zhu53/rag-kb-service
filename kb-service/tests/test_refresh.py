@@ -3,9 +3,10 @@
 测的是"四步拒绝链 + 同事务轮换"这条真链路（POST /api/v1/auth/refresh），
 不手工插票——插票就测不到 hash 生成、落库和事务边界了。
 
-断言形状备忘：
-- login 响应是裸 TokenOut：{"access_token", "refresh_token", "token_type", "expires_in"}
-- refresh 响应同形状；401 是 {"code": 40100, "message": "用户凭证无效", "data": null}
+断言形状备忘（W9-D1 债⑦ envelope 统一后）：
+- login / refresh 成功响应是 ApiResponse 包壳：{"code": 0, "message": "ok", "data": TokenOut}
+  → token 字段在 body["data"] 里，别再读裸字段（2026-11-30 迁移）
+- 401 仍是 {"code": 40100, "message": "用户凭证无效", "data": null}（错误外壳不变）
 - 查库一律开 fresh session（本会话看得见不算数，W7-D6 教训）
 
 别自己 TestClient(create_app())——CI #42/#43 的教训，理由见 test_dev_token.py 文件头。
@@ -43,7 +44,7 @@ def _register_and_login(client: TestClient) -> tuple[str, str]:
     assert client.post(REGISTER, json=PAYLOAD).status_code == 201
     r = client.post(LOGIN, json=PAYLOAD)
     assert r.status_code == 200, f"登录应成功：{r.text[:300]}"
-    body = r.json()
+    body = r.json()["data"]
     return body["access_token"], body["refresh_token"]
 
 
@@ -77,7 +78,7 @@ def test_refresh_rotates_and_old_token_becomes_replay(
 
     r1 = client.post(REFRESH, json={"refresh_token": old_raw})
     assert r1.status_code == 200, f"有效票续票应成功：{r1.text[:300]}"
-    new_raw = r1.json()["refresh_token"]
+    new_raw = r1.json()["data"]["refresh_token"]
     assert new_raw != old_raw, "轮换必须换出新票，不能原样返回"
 
     r2 = client.post(REFRESH, json={"refresh_token": old_raw})
@@ -106,7 +107,7 @@ def test_refresh_new_access_token_works_on_protected_route(client: TestClient) -
 
     r = client.post(REFRESH, json={"refresh_token": raw})
     assert r.status_code == 200
-    new_access = r.json()["access_token"]
+    new_access = r.json()["data"]["access_token"]
 
     r2 = client.get(KBS, headers={"Authorization": f"Bearer {new_access}"})
     assert r2.status_code == 200, f"续票发的 access 打不了受保护接口：{r2.text[:300]}"
@@ -240,7 +241,7 @@ def test_logout_does_not_revoke_other_users(client: TestClient, db_engine: Engin
     assert client.post(REGISTER, json=other).status_code == 201
     r_other = client.post(LOGIN, json=other)
     assert r_other.status_code == 200, f"旁观者登录应成功：{r_other.text[:300]}"
-    raw_b = r_other.json()["refresh_token"]
+    raw_b = r_other.json()["data"]["refresh_token"]
 
     r = client.post(LOGOUT, json={"refresh_token": raw_a})
     assert r.status_code == 204, f"A 退出应成功：{r.text[:300]}"

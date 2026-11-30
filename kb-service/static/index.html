@@ -358,11 +358,16 @@ async function api(method, path, body) {
     if (resp.status === 401) { setAuth(null, null); showAuth(); msg = "未登录或登录已过期，请重新登录"; }
     throw new Error(msg);
   }
-  return resp.status === 204 ? null : resp.json();
+  // W9-D1 债⑦：后端所有 /api/v1 成功响应统一 ApiResponse 外壳，
+  // 解壳在这一处做完，调用点拿到的都是 data 本体（204 无体仍是 null）。
+  if (resp.status === 204) return null;
+  const j = await resp.json();
+  return j && j.code === 0 && "data" in j ? j.data : j;
 }
 
-// 三种返回形状：建库 → ApiResponse{data}；列表 → Page{items}；文档/问答 → 本体
-function unwrap(j) { return j && j.data !== undefined && j.items === undefined ? j.data : j; }
+// 退化版（兼容旧调用点）：api() 已经解过壳，这里只剩恒等。
+// W14 可删——删前先确认没有调用点还传原始响应进来。
+function unwrap(j) { return j; }
 
 function setAuth(tk, uid) {
   token = tk; userId = uid;

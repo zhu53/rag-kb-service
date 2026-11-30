@@ -128,7 +128,7 @@ def test_other_user_doc_detail_returns_403(client: TestClient) -> None:
     doc = client.post(
         f"/api/v1/kbs/{kb['id']}/documents",
         json={"title": "A 的文档", "content": "只有 A 能看的内容"},
-    ).json()
+    ).json()["data"]
     other = _register_other(client, email="other2@example.com")
 
     r = client.get(f"/api/v1/kbs/{kb['id']}/documents/{doc['id']}", headers=other)

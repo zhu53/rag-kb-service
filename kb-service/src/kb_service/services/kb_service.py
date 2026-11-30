@@ -54,8 +54,6 @@ class KBService:
     def update(self, kb_id: UUID, user_id: UUID, data: KBUpdate) -> KBOut:
         self.get_or_403(kb_id, user_id)
         row = self.repo.update(kb_id, data)
-        if row is None:
-            raise NotFoundError("知识库不存在")
         self._commit()
         return KBOut.model_validate(row)
 

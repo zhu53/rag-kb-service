@@ -37,12 +37,12 @@ def test_kb_crud_flow(client: TestClient) -> None:
     # list
     r = client.get("/api/v1/kbs?page=1&size=10")
     assert r.status_code == 200
-    assert r.json()["total"] == 1
+    assert r.json()["data"]["total"] == 1
 
     # update
     r = client.patch(f"/api/v1/kbs/{kb_id}", json={"name": "考研资料-v2"})
     assert r.status_code == 200
-    assert r.json()["name"] == "考研资料-v2"
+    assert r.json()["data"]["name"] == "考研资料-v2"
 
     # delete
     r = client.delete(f"/api/v1/kbs/{kb_id}")
@@ -68,7 +68,7 @@ def test_document_upload_and_chunk(client: TestClient) -> None:
         json={"title": "note.md", "content": content},
     )
     assert r.status_code == 201, r.text
-    doc = r.json()
+    doc = r.json()["data"]
     assert doc["status"] == "ready"
     assert doc["chunk_count"] > 1
 
@@ -88,7 +88,7 @@ def test_chat_returns_sources(client: TestClient) -> None:
         json={"kb_id": kb_id, "question": "复试经验", "stream": False},
     )
     assert r.status_code == 200
-    assert len(r.json()["sources"]) >= 1
+    assert len(r.json()["data"]["sources"]) >= 1
 
 
 def test_chat_stream_sse(client: TestClient) -> None:
@@ -118,7 +118,7 @@ def test_count_kbs(client: TestClient) -> None:
     resp = client.get("/api/v1/kbs/stats/count")
 
     assert resp.status_code == 200
-    assert resp.json() == {"count": 3}
+    assert resp.json()["data"] == {"count": 3}
 
 
 def test_count_kbs_excludes_other_users(client: TestClient, db: Session) -> None:
@@ -127,8 +127,8 @@ def test_count_kbs_excludes_other_users(client: TestClient, db: Session) -> None
 
     client.post("/api/v1/kbs", json={"name": "mine"})
 
-    assert client.get("/api/v1/kbs/stats/count").json() == {"count": 1}
-    assert client.get("/api/v1/kbs/stats/count", headers=other).json() == {"count": 0}
+    assert client.get("/api/v1/kbs/stats/count").json()["data"] == {"count": 1}
+    assert client.get("/api/v1/kbs/stats/count", headers=other).json()["data"] == {"count": 0}
 
 
 def test_list_kbs_default_pagination(client: TestClient) -> None:
@@ -138,7 +138,7 @@ def test_list_kbs_default_pagination(client: TestClient) -> None:
 
     r = client.get("/api/v1/kbs")
     assert r.status_code == 200
-    body = r.json()
+    body = r.json()["data"]
     assert body["total"] == 3
     assert body["page"] == 1
     assert body["size"] == 20
@@ -161,8 +161,8 @@ def test_list_docs_shares_page_params(client: TestClient) -> None:
 
     ok = client.get(f"/api/v1/kbs/{kb_id}/documents")
     assert ok.status_code == 200
-    assert ok.json()["page"] == 1
-    assert ok.json()["size"] == 20
+    assert ok.json()["data"]["page"] == 1
+    assert ok.json()["data"]["size"] == 20
 
     bad = client.get(f"/api/v1/kbs/{kb_id}/documents?size=500")
     assert bad.status_code == 422

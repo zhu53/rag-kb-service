@@ -8,11 +8,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import IntegrityError
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from kb_service.api.v1 import health
 from kb_service.api.v1.router import api_router
 from kb_service.core import constants
 from kb_service.core.config import get_settings
+from kb_service.core.envelope import EnvelopeMiddleware
 from kb_service.core.exceptions import AppError
 from kb_service.core.logging import TraceMiddleware, setup_logging
 from kb_service.schemas.common import ApiResponse
@@ -39,6 +41,7 @@ def create_app() -> FastAPI:
     )
 
     app.add_middleware(TraceMiddleware)
+    app.add_middleware(EnvelopeMiddleware)
 
     # ---------- 统一错误响应 ----------
     @app.exception_handler(AppError)
@@ -76,6 +79,19 @@ def create_app() -> FastAPI:
             content=ApiResponse(
                 code=40900,
                 message="资源已存在或唯一字段冲突",
+                data=None,
+            ).model_dump(),
+        )
+
+    # 债⑦（方案甲）：404/405 由 Starlette 路由器直接抛出，此前绕过所有外壳。
+    # 注册父类：fastapi.HTTPException 是它的子类，注册父类才能两个一起接住。
+    @app.exception_handler(StarletteHTTPException)
+    async def handle_http_exception(_: Request, exc: StarletteHTTPException) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status_code,
+            content=ApiResponse(
+                code=exc.status_code * 100,
+                message=str(exc.detail),
                 data=None,
             ).model_dump(),
         )
