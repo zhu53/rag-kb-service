@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -110,4 +111,19 @@ def test_count_owned_delegates() -> None:
     repo.create(BOB, KBCreate(name="别人的库"))
     repo.calls.clear()
     assert svc.count_owned(ALICE) == 2
-    assert repo.calls[0] == ("count_by_owner", (ALICE,))
+    assert repo.calls[0] == ("count_by_owner", (ALICE, None, None))
+
+
+def test_count_owned_passes_time_window() -> None:
+    """service 必须把时间窗原样透传给 repo（坑 2-3 修后新增的守门人）。
+
+    以前 fake 的 `_log` 只记 owner_id，这条链路根本没法验证——
+    API 层漏传 created_before 也抓不到。现在记全了，透传错一个参数就会红。
+    """
+    repo = FakeKBRepo()
+    svc = KBService(repo=repo)
+    after = datetime(2026, 1, 1, tzinfo=UTC)
+    before = datetime(2026, 2, 1, tzinfo=UTC)
+    repo.calls.clear()
+    svc.count_owned(ALICE, after, before)
+    assert repo.calls[0] == ("count_by_owner", (ALICE, after, before))

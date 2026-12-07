@@ -69,9 +69,19 @@ class FakeKBRepo:
         rows.sort(key=lambda r: r["created_at"], reverse=True)
         return rows[offset : offset + limit], len(rows)
 
-    def count_by_owner(self, owner_id: UUID) -> int:
-        self._log("count_by_owner", (owner_id,))
-        return sum(1 for r in self.kbs.values() if r["owner_id"] == owner_id)
+    def count_by_owner(
+        self,
+        owner_id: UUID,
+        created_after: datetime | None = None,
+        created_before: datetime | None = None,
+    ) -> int:
+        self._log("count_by_owner", (owner_id, created_after, created_before))
+        rows = [r for r in self.kbs.values() if r["owner_id"] == owner_id]
+        if created_after is not None:
+            rows = [r for r in rows if r["created_at"] >= created_after]
+        if created_before is not None:
+            rows = [r for r in rows if r["created_at"] <= created_before]
+        return len(rows)
 
     def update(self, kb_id: UUID, data: KBUpdate) -> KBRow | None:
         # service 传的是 KBUpdate 对象（不是 dict），照真 repo 用 model_dump 展开

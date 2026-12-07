@@ -59,13 +59,22 @@ class KBRepository:
         total = self.session.scalar(count_stmt)
         return rows, (total or 0)
 
-    def count_by_owner(self, owner_id: UUID) -> int:
-        """统计该主人名下知识库数量。W7改成 SELECT COUNT(*)."""
+    def count_by_owner(
+        self,
+        owner_id: UUID,
+        created_after: datetime | None = None,
+        created_before: datetime | None = None,
+    ) -> int:
+        """统计该主人名下知识库数量（可选时间窗过滤）。W7改成 SELECT COUNT(*)."""
         stmt = (
             select(func.count())
             .select_from(KnowledgeBase)
             .where(KnowledgeBase.owner_id == owner_id)
         )
+        if created_after is not None:
+            stmt = stmt.where(KnowledgeBase.created_at >= created_after)
+        if created_before is not None:
+            stmt = stmt.where(KnowledgeBase.created_at <= created_before)
         count = self.session.execute(stmt).scalar()
         return count or 0
 

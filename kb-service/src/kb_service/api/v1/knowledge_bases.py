@@ -10,7 +10,7 @@ from kb_service.api.deps import get_current_user
 from kb_service.core.db import get_db
 from kb_service.repositories.kb_repo import KBRepository
 from kb_service.repositories.rows import UserRow
-from kb_service.schemas.common import ApiResponse, PageParams
+from kb_service.schemas.common import ApiResponse, PageParams, TimeRangeParams
 from kb_service.schemas.kb import KBCreate, KBOut, KBUpdate, Page
 from kb_service.services.kb_service import KBService
 
@@ -43,11 +43,17 @@ async def list_kbs(
     )
 
 
-@router.get("/stats/count", summary="我的知识库总数")
+@router.get("/stats/count", summary="我的知识库总数（可按时间窗过滤）")
 async def count_kbs(
-    user: UserRow = Depends(get_current_user), session: Session = Depends(get_db)
+    params: Annotated[TimeRangeParams, Depends()],
+    user: UserRow = Depends(get_current_user),
+    session: Session = Depends(get_db),
 ) -> dict[str, int]:
-    return {"count": KBService(KBRepository(session), session=session).count_owned(user["id"])}
+    return {
+        "count": KBService(KBRepository(session), session=session).count_owned(
+            user["id"], params.created_after, params.created_before
+        )
+    }
 
 
 @router.get("/{kb_id}", summary="查询知识库详情", response_model=ApiResponse[KBOut])
@@ -75,6 +81,3 @@ async def delete_kb(
     kb_id: UUID, user: UserRow = Depends(get_current_user), session: Session = Depends(get_db)
 ) -> None:
     KBService(KBRepository(session), session=session).delete(kb_id, user["id"])
-
-
-# TODO(W8): 统计接口支持按时间范围过滤

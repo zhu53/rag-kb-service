@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Generic, TypeVar
 
 from pydantic import BaseModel, Field
@@ -22,3 +23,10 @@ class ApiResponse(BaseModel, Generic[T]):
 class PageParams(BaseModel):
     page: int = Field(default=1, ge=1)
     size: int = Field(default=20, ge=1, le=100)
+
+
+class TimeRangeParams(BaseModel):
+    """统计接口的可选时间窗（闭区间）。"""
+
+    created_after: datetime | None = None
+    created_before: datetime | None = None

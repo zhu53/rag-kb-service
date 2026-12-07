@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -62,6 +63,11 @@ class KBService:
         self.repo.delete(kb_id)
         self._commit()
 
-    def count_owned(self, user_id: UUID) -> int:
-        """统计当前用户拥有的知识库数量。"""
-        return self.repo.count_by_owner(user_id)
+    def count_owned(
+        self,
+        user_id: UUID,
+        created_after: datetime | None = None,
+        created_before: datetime | None = None,
+    ) -> int:
+        """统计当前用户拥有的知识库数量（可选时间窗过滤）。"""
+        return self.repo.count_by_owner(user_id, created_after, created_before)

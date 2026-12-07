@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
@@ -15,7 +16,12 @@ class KBRepo(Protocol):
 
     def list_by_owner(self, owner_id: UUID, offset: int, limit: int) -> tuple[list[KBRow], int]: ...
 
-    def count_by_owner(self, owner_id: UUID) -> int: ...
+    def count_by_owner(
+        self,
+        owner_id: UUID,
+        created_after: datetime | None = None,
+        created_before: datetime | None = None,
+    ) -> int: ...
 
     def update(self, kb_id: UUID, data: KBUpdate) -> KBRow | None: ...
 
