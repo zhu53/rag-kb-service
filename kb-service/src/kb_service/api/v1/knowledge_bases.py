@@ -6,7 +6,8 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
-from kb_service.api.deps import get_current_user
+from kb_service.api.deps import get_cache, get_current_user
+from kb_service.core.cache import CachePort
 from kb_service.core.db import get_db
 from kb_service.repositories.kb_repo import KBRepository
 from kb_service.repositories.rows import UserRow
@@ -37,10 +38,18 @@ async def list_kbs(
     params: Annotated[PageParams, Depends()],
     user: UserRow = Depends(get_current_user),
     session: Session = Depends(get_db),
+    cache: CachePort = Depends(get_cache),
 ) -> Page[KBOut]:
-    return KBService(KBRepository(session), session=session).list(
+    key = f"kb:list:{user['id']}:{params.page}:{params.size}"
+    cached = await cache.get(key)
+    if cached is not None:
+        return Page[KBOut].model_validate_json(cached)
+
+    result = KBService(KBRepository(session), session=session).list(
         user["id"], params.page, params.size
     )
+    await cache.set(key, result.model_dump_json(), ttl=60)
+    return result
 
 
 @router.get("/stats/count", summary="我的知识库总数（可按时间窗过滤）")

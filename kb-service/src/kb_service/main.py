@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -10,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import IntegrityError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from kb_service.api.deps import close_cache
 from kb_service.api.v1 import health
 from kb_service.api.v1.router import api_router
 from kb_service.core import constants
@@ -20,11 +23,18 @@ from kb_service.core.logging import TraceMiddleware, setup_logging
 from kb_service.schemas.common import ApiResponse
 
 
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    yield
+    await close_cache()
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
     setup_logging()
 
     app = FastAPI(
+        lifespan=lifespan,
         title=settings.app_name,
         version="0.1.0",
         docs_url="/docs" if settings.env != "prod" else None,

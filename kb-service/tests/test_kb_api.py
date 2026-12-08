@@ -144,6 +144,15 @@ def test_list_kbs_default_pagination(client: TestClient) -> None:
     assert body["size"] == 20
 
 
+def test_list_kbs_cache_hit_returns_same(client: TestClient) -> None:
+    """连续两次同参数列表响应一致；是否真的省 SQL 由 D1 探针判定。"""
+    client.post("/api/v1/kbs", json={"name": "cached"})
+    first = client.get("/api/v1/kbs?page=1&size=10")
+    second = client.get("/api/v1/kbs?page=1&size=10")
+    assert first.status_code == second.status_code == 200
+    assert second.json()["data"] == first.json()["data"]
+
+
 def test_list_kbs_size_over_limit(client: TestClient) -> None:
     """size 超上限由 PageParams 的 Field 拦住，错误走统一 422 壳。"""
     r = client.get("/api/v1/kbs?size=500")

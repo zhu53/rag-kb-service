@@ -238,6 +238,12 @@
       演示链路：<b>建库 → 传文档 → 切块入库 → 检索问答</b><br>
       数据落在 <b>MySQL kb_dev</b>，重启不丢
     </div>
+    <!-- W9-D4 任务3：admin 用户管理区块（默认隐藏，登录后按角色显隐） -->
+    <section id="adminPanel" style="display:none; border-top:1px solid #333; margin-top:10px; padding-top:10px">
+      <h2 style="font-size:14px">用户管理 <span class="sub">admin</span></h2>
+      <ul id="adminUserList" style="max-height:220px; overflow:auto; padding-left:16px"></ul>
+      <button id="adminRefreshBtn" style="font-size:12px">刷新用户列表</button>
+    </section>
   </aside>
 
   <!-- 中：文档 -->
@@ -369,6 +375,58 @@ async function api(method, path, body) {
 // W14 可删——删前先确认没有调用点还传原始响应进来。
 function unwrap(j) { return j; }
 
+// ---------- W9-D4 任务3：admin 权限收口 ----------
+// JWT 不带 role、也没有 /me 接口。用"能否调 admin 接口"反推角色：
+// 200 => admin，403 => member。前端这是"读"（决定显隐），真正的鉴权在后端。
+let currentUser = { id: null, role: "member" };
+
+function can(user, perm) {
+  // W14 换 permission 表时只改这里
+  if (perm === "user:ban") return user.role === "admin";
+  return false;
+}
+
+async function probeAdminRole() {
+  // 试探：GET /admin/users 成功说明是 admin。api() 对 403 会抛错，吞掉即可。
+  try {
+    await api("GET", "/api/v1/admin/users");
+    currentUser.role = "admin";
+  } catch (_) {
+    currentUser.role = "member";
+  }
+  $("adminPanel").style.display = can(currentUser, "user:ban") ? "block" : "none";
+}
+
+async function loadUsers() {
+  const users = await api("GET", "/api/v1/admin/users");
+  const ul = $("adminUserList");
+  ul.innerHTML = "";
+  users.forEach((u) => {
+    const li = document.createElement("li");
+    li.textContent = `${u.email} [${u.role}] ${u.is_banned ? "已封禁" : "正常"}`;
+    const btn = document.createElement("button");
+    btn.textContent = u.is_banned ? "解封" : "封禁";
+    btn.style.marginLeft = "8px";
+    // 权限判断收口到 can()，W14 换 permission 表只改 can() 一处
+    if (can(u, "user:ban")) {
+      btn.onclick = async () => {
+        try {
+          const updated = await api("PATCH", `/api/v1/admin/users/${u.id}/ban`);
+          // 同步 u.is_banned 并重刷整行文本——否则行内"已封禁/正常"标签还是旧值
+          u.is_banned = updated.is_banned;
+          btn.textContent = u.is_banned ? "解封" : "封禁";
+          li.textContent = `${u.email} [${u.role}] ${u.is_banned ? "已封禁" : "正常"}`;
+          li.append(btn);
+        } catch (e) { toast(e.message, true); }
+      };
+      li.append(btn);
+    }
+    ul.append(li);
+  });
+}
+
+$("adminRefreshBtn").onclick = () => loadUsers().catch((e) => toast(e.message, true));
+
 function setAuth(tk, uid) {
   token = tk; userId = uid;
   if (tk) {
@@ -425,8 +483,12 @@ async function submitAuth() {
     }
     const j = await api("POST", "/api/v1/auth/login", { email, password });
     setAuth(j.access_token, decodeJwtSub(j.access_token));
+    currentUser.id = decodeJwtSub(j.access_token);
+    // await 探针，身份确定后再关登录页、再决定显隐与加载——消除竞态窗口
+    await probeAdminRole();
     hideAuth();
     loadKbs();
+    if (can(currentUser, "user:ban")) await loadUsers().catch(() => {});
   } catch (e) {
     $("authErr").textContent = e.message;   // 401 统一文案 / 409 已注册 / 422 格式错，都在这显示
   }

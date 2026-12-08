@@ -10,6 +10,8 @@ from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from kb_service.api.deps import get_cache
+from kb_service.core.cache import LRUCache
 from kb_service.core.db import get_db
 from kb_service.core.security import create_access_token
 from kb_service.main import create_app
@@ -40,8 +42,14 @@ def db_engine() -> Iterator[Engine]:
     engine.dispose()
 
 
+@pytest.fixture
+def cache() -> LRUCache:
+    """每个测试一份独立缓存，避免用例之间串 key。"""
+    return LRUCache(capacity=128)
+
+
 @pytest.fixture(autouse=True)
-def db(app: FastAPI, db_engine: Engine) -> Iterator[Session]:
+def db(app: FastAPI, db_engine: Engine, cache: LRUCache) -> Iterator[Session]:
     """每个测试：清表 → 开 session → 把 get_db 换成它。
 
     autouse 的理由：只要漏掉一个测试，它就会拿着真 `get_db` 去打 dev 库，
@@ -77,10 +85,18 @@ def db(app: FastAPI, db_engine: Engine) -> Iterator[Session]:
     # 测试内的"请求"共用同一个 session：一次测试就是一个事务上下文，
     # 用例结束时整体回滚/清表，天然隔离；也省去每请求建连接的噪音。
     app.dependency_overrides[get_db] = _override_get_db
+
+    # W10-D1：API 测试用内存 LRU 替身，保证确定性；
+    # RedisCache + fakeredis 真 TCP 的集成语义由 test_cache.py 单独验证。
+    async def _override_get_cache() -> LRUCache:
+        return cache
+
+    app.dependency_overrides[get_cache] = _override_get_cache
     try:
         yield session
     finally:
         app.dependency_overrides.pop(get_db, None)
+        app.dependency_overrides.pop(get_cache, None)
         session.rollback()
         session.close()
 

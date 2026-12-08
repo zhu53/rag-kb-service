@@ -1,12 +1,16 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from functools import lru_cache
 from uuid import UUID
 
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from redis.asyncio import Redis
 from sqlalchemy.orm import Session
 
+from kb_service.core.cache import CachePort, RedisCache
+from kb_service.core.config import get_settings
 from kb_service.core.db import get_db
 from kb_service.core.exceptions import ForbiddenError, UnauthorizedError
 from kb_service.core.security import decode_access_token
@@ -58,3 +62,23 @@ def require_role(*roles: str) -> Callable[..., Awaitable[UserRow]]:
         return user
 
     return _check
+
+
+# ---------- 缓存依赖（W10-D1） ----------
+# 连接池由 redis-py 管理；lru_cache 保证整个进程复用同一个客户端。
+# 业务层只拿 CachePort，不知道这里是真 Redis 还是测试替身。
+@lru_cache
+def _redis_client() -> Redis:
+    return Redis.from_url(get_settings().redis_url, decode_responses=True)
+
+
+async def get_cache() -> CachePort:
+    return RedisCache(_redis_client())
+
+
+async def close_cache() -> None:
+    """应用关闭时释放连接；测试 override 了 get_cache 时没有客户端可关。"""
+    if _redis_client.cache_info().currsize == 0:
+        return
+    await _redis_client().aclose()
+    _redis_client.cache_clear()
