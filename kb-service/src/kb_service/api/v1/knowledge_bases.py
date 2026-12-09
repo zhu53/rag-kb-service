@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+import random
 from typing import Annotated
 from uuid import UUID
 
@@ -16,6 +18,9 @@ from kb_service.schemas.kb import KBCreate, KBOut, KBUpdate, Page
 from kb_service.services.kb_service import KBService
 
 router = APIRouter()
+
+# 热点回填的互斥锁（单进程；分布式部署需换 Redis 锁）
+_list_fill_lock = asyncio.Lock()
 
 
 @router.post(
@@ -45,11 +50,15 @@ async def list_kbs(
     if cached is not None:
         return Page[KBOut].model_validate_json(cached)
 
-    result = KBService(KBRepository(session), session=session).list(
-        user["id"], params.page, params.size
-    )
-    await cache.set(key, result.model_dump_json(), ttl=60)
-    return result
+    async with _list_fill_lock:
+        cached = await cache.get(key)
+        if cached is not None:
+            return Page[KBOut].model_validate_json(cached)
+        result = KBService(KBRepository(session), session=session).list(
+            user["id"], params.page, params.size
+        )
+        await cache.set(key, result.model_dump_json(), ttl=60 + random.randint(0, 300))
+        return result
 
 
 @router.get("/stats/count", summary="我的知识库总数（可按时间窗过滤）")
