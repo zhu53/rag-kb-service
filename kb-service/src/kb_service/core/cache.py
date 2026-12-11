@@ -24,6 +24,8 @@ class CachePort(Protocol):
 
     async def delete(self, key: str) -> None: ...
 
+    async def delete_prefix(self, prefix: str) -> None: ...
+
 
 class RedisCache:
     """redis-py 异步适配器。
@@ -46,6 +48,12 @@ class RedisCache:
 
     async def delete(self, key: str) -> None:
         await self._client.delete(key)
+
+    async def delete_prefix(self, prefix: str) -> None:
+        # KEYS 一次性扫全库、阻塞主线程；scan_iter 游标增量扫，生产可用。
+        # match 是 glob 风格：prefix + "*" = 以 prefix 开头的所有 key。
+        async for key in self._client.scan_iter(match=f"{prefix}*"):
+            await self._client.delete(key)
 
 
 class LRUCache:
@@ -78,3 +86,10 @@ class LRUCache:
 
     async def delete(self, key: str) -> None:
         self._data.pop(key, None)
+
+    async def delete_prefix(self, prefix: str) -> None:
+        # 直接 for key in self._data 里 pop 会 RuntimeError（迭代中改字典）
+        # 先拍快照再删。
+        for key in list(self._data):
+            if key.startswith(prefix):
+                self._data.pop(key, None)

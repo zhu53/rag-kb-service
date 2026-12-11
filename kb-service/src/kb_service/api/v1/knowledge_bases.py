@@ -23,6 +23,11 @@ router = APIRouter()
 _list_fill_lock = asyncio.Lock()
 
 
+def _kb_list_prefix(user_id: UUID) -> str:
+    """该用户所有 list key 的共同前缀（page/size 无界，按前缀删而非枚举）。"""
+    return f"kb:list:{user_id}:"
+
+
 @router.post(
     "",
     summary="创建知识库",
@@ -32,9 +37,13 @@ _list_fill_lock = asyncio.Lock()
     status_code=201,
 )
 async def create_kb(
-    body: KBCreate, user: UserRow = Depends(get_current_user), session: Session = Depends(get_db)
+    body: KBCreate,
+    user: UserRow = Depends(get_current_user),
+    session: Session = Depends(get_db),
+    cache: CachePort = Depends(get_cache),
 ) -> ApiResponse[KBOut]:
     kb = KBService(KBRepository(session), session=session).create(user["id"], body)
+    await cache.delete_prefix(_kb_list_prefix(user["id"]))
     return ApiResponse[KBOut](data=kb)
 
 
@@ -90,12 +99,19 @@ async def update_kb(
     body: KBUpdate,
     user: UserRow = Depends(get_current_user),
     session: Session = Depends(get_db),
+    cache: CachePort = Depends(get_cache),
 ) -> KBOut:
-    return KBService(KBRepository(session), session=session).update(kb_id, user["id"], body)
+    out = KBService(KBRepository(session), session=session).update(kb_id, user["id"], body)
+    await cache.delete_prefix(_kb_list_prefix(user["id"]))
+    return out
 
 
 @router.delete("/{kb_id}", status_code=status.HTTP_204_NO_CONTENT, summary="删除知识库")
 async def delete_kb(
-    kb_id: UUID, user: UserRow = Depends(get_current_user), session: Session = Depends(get_db)
+    kb_id: UUID,
+    user: UserRow = Depends(get_current_user),
+    session: Session = Depends(get_db),
+    cache: CachePort = Depends(get_cache),
 ) -> None:
     KBService(KBRepository(session), session=session).delete(kb_id, user["id"])
+    await cache.delete_prefix(_kb_list_prefix(user["id"]))
