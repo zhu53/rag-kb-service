@@ -10,9 +10,10 @@ from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from kb_service.api.deps import get_cache
+from kb_service.api.deps import get_cache, get_rate_limiter
 from kb_service.core.cache import LRUCache
 from kb_service.core.db import get_db
+from kb_service.core.ratelimit import SlidingWindowLimiter
 from kb_service.core.security import create_access_token
 from kb_service.main import create_app
 from kb_service.repositories.models import Base, User
@@ -48,8 +49,16 @@ def cache() -> LRUCache:
     return LRUCache(capacity=128)
 
 
+@pytest.fixture
+def rate_limiter() -> SlidingWindowLimiter:
+    """每个测试一份独立限流器：窗口状态跨用例累计会让后面的登录全变 429。"""
+    return SlidingWindowLimiter()
+
+
 @pytest.fixture(autouse=True)
-def db(app: FastAPI, db_engine: Engine, cache: LRUCache) -> Iterator[Session]:
+def db(
+    app: FastAPI, db_engine: Engine, cache: LRUCache, rate_limiter: SlidingWindowLimiter
+) -> Iterator[Session]:
     """每个测试：清表 → 开 session → 把 get_db 换成它。
 
     autouse 的理由：只要漏掉一个测试，它就会拿着真 `get_db` 去打 dev 库，
@@ -92,11 +101,18 @@ def db(app: FastAPI, db_engine: Engine, cache: LRUCache) -> Iterator[Session]:
         return cache
 
     app.dependency_overrides[get_cache] = _override_get_cache
+
+    # W10-D4：限流器同理——进程级单例会把窗口状态带到下一个用例。
+    async def _override_get_rate_limiter() -> SlidingWindowLimiter:
+        return rate_limiter
+
+    app.dependency_overrides[get_rate_limiter] = _override_get_rate_limiter
     try:
         yield session
     finally:
         app.dependency_overrides.pop(get_db, None)
         app.dependency_overrides.pop(get_cache, None)
+        app.dependency_overrides.pop(get_rate_limiter, None)
         session.rollback()
         session.close()
 

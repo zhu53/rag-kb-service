@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import time
 from collections.abc import Awaitable, Callable
 from functools import lru_cache
 from uuid import UUID
 
-from fastapi import Depends
+from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from redis.asyncio import Redis
 from sqlalchemy.orm import Session
@@ -12,7 +13,8 @@ from sqlalchemy.orm import Session
 from kb_service.core.cache import CachePort, RedisCache
 from kb_service.core.config import get_settings
 from kb_service.core.db import get_db
-from kb_service.core.exceptions import ForbiddenError, UnauthorizedError
+from kb_service.core.exceptions import ForbiddenError, RateLimitError, UnauthorizedError
+from kb_service.core.ratelimit import RateLimiterPort, SlidingWindowLimiter
 from kb_service.core.security import decode_access_token
 from kb_service.repositories.rows import UserRow
 from kb_service.repositories.user_repo import UserRepository
@@ -82,3 +84,34 @@ async def close_cache() -> None:
         return
     await _redis_client().aclose()
     _redis_client.cache_clear()
+
+
+# ---------- 限流依赖（W10-D4） ----------
+# lru_cache 保证整个进程共用一个限流器：窗口状态必须跨请求累计，
+# 每请求新建一个实例就等于没限流。
+@lru_cache
+def _rate_limiter() -> SlidingWindowLimiter:
+    return SlidingWindowLimiter()
+
+
+async def get_rate_limiter() -> RateLimiterPort:
+    return _rate_limiter()
+
+
+def rate_limit(key_prefix: str, limit: int, window: float) -> Callable[..., Awaitable[None]]:
+    """依赖工厂：返回一个"超限就抛 RateLimitError(429)"的依赖。
+
+    放依赖层而不是中间件：中间件跑在鉴权之前，登录请求此时还没有 token，
+    只能按 IP 限；依赖层能按接口配不同档位，也能配合鉴权拿到用户身份。
+    """
+
+    async def _check(
+        request: Request, limiter: RateLimiterPort = Depends(get_rate_limiter)
+    ) -> None:
+        client = request.client.host if request.client else "unknown"
+        key = f"{key_prefix}:{client}"
+        ok = await limiter.allow(key, now=time.monotonic(), limit=limit, window=window)
+        if not ok:
+            raise RateLimitError()
+
+    return _check

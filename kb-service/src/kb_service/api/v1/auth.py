@@ -3,6 +3,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
+from kb_service.api.deps import rate_limit
 from kb_service.core import constants
 from kb_service.core.config import get_settings
 from kb_service.core.db import get_db
@@ -20,7 +21,11 @@ async def register(body: RegisterIn, session: Session = Depends(get_db)) -> ApiR
     return ApiResponse[UserOut](data=UserOut.model_validate(row))
 
 
-@router.post("/login", summary="登录，换取 access_token")
+@router.post(
+    "/login",
+    summary="登录，换取 access_token",
+    dependencies=[Depends(rate_limit("auth:login", limit=5, window=60))],
+)
 async def login(body: LoginIn, session: Session = Depends(get_db)) -> TokenOut:
     settings = get_settings()
     access, refresh = AuthService(UserRepository(session), session=session).login(body)
