@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Redis 五大数据结构 · 可视化讲透（W10-D5补）</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:#f6f2ea;color:#22262e;line-height:1.65;font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,-apple-system,sans-serif;padding-bottom:40px}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;background-image:linear-gradient(#ece5d7 1px,transparent 1px),linear-gradient(90deg,#ece5d7 1px,transparent 1px);background-size:30px 30px;opacity:.32}
+.mono,code{font-family:"JetBrains Mono","Cascadia Code",Consolas,"Courier New",monospace}
+code{font-size:.92em;background:#f3eee2;border-radius:4px;padding:1px 5px}
+.top{max-width:1180px;margin:0 auto;padding:26px 28px 8px}
+.top h1{font-size:25px;margin:0 0 6px;letter-spacing:.4px}
+.top .sub{margin:0;font-size:13px;color:#6b6f78}
+.tabs{max-width:1180px;margin:0 auto;padding:12px 28px 10px;display:flex;gap:8px;flex-wrap:wrap;position:sticky;top:0;z-index:9;background:linear-gradient(#f6f2ea 80%,rgba(246,242,234,0))}
+.tabs button{border:1px solid #ddd4c3;background:#fffdf9;color:#3a3f48;padding:6px 15px;border-radius:999px;font-size:13.5px;cursor:pointer;transition:.16s;font-family:inherit}
+.tabs button:hover{border-color:#b9ad96}
+.tabs button.active{background:#22262e;color:#fffdf9;border-color:#22262e}
+main{max-width:1180px;margin:0 auto;padding:4px 28px 10px}
+.panel{display:none}
+.panel.active{display:block;animation:fade .22s ease}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@keyframes pop{0%{transform:scale(.95)}60%{transform:scale(1.035)}100%{transform:none}}
+.pill{font-family:"JetBrains Mono",Consolas,monospace;font-size:10.5px;border:1px solid #d6cfbf;border-radius:999px;padding:1px 8px;color:#6b6f78;background:#faf7f0;white-space:nowrap}
+.type-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:6px 0 12px}
+.type-head h2{margin:0;font-size:22px;color:var(--ac);font-family:"JetBrains Mono",Consolas,monospace;letter-spacing:.5px}
+.type-head .desc{font-size:13.5px;color:#4a4f58}
+.type-head .tags{display:flex;gap:6px;margin-left:auto}
+.tag{font-size:11.5px;padding:2px 9px;border-radius:999px;border:1px solid currentColor;color:var(--ac);opacity:.9;white-space:nowrap}
+.tag.off{color:#959aa3}
+.work{display:grid;grid-template-columns:minmax(0,1.28fr) minmax(300px,.86fr);gap:14px}
+@media(max-width:900px){.work{grid-template-columns:1fr}}
+.stagewrap{background:#fffdf9;border:1px solid #e3dccd;border-radius:14px;padding:13px 15px 15px;min-height:310px;display:flex;flex-direction:column;box-shadow:0 1px 0 #efe9dc}
+.stagehead{display:flex;justify-content:space-between;font-size:11px;color:#959aa3;letter-spacing:.08em;margin-bottom:8px}
+.stage{flex:1;display:flex;align-items:center;justify-content:center;padding:12px 0 22px;min-height:220px}
+.stepbox{background:#fffdf9;border:1px solid #e3dccd;border-radius:14px;padding:13px 15px;display:flex;flex-direction:column;gap:9px;min-height:310px}
+.cmdline{background:#1e232c;color:#ece6d8;border-radius:10px;padding:9px 12px;font-size:12.5px;min-height:42px;display:flex;gap:8px;align-items:flex-start;overflow-wrap:anywhere;line-height:1.55}
+.cmdline .prompt{color:#7fd1b9;flex:none;font-family:"JetBrains Mono",Consolas,monospace}
+.cmdline code{font-family:"JetBrains Mono",Consolas,monospace;white-space:pre-wrap;background:none;padding:0;font-size:12.5px;color:inherit}
+.ret{font-family:"JetBrains Mono",Consolas,monospace;font-size:12.5px;color:#17735d;min-height:20px;overflow-wrap:anywhere}
+.ret b{color:#959aa3;font-weight:400;margin-right:8px;font-family:"PingFang SC","Microsoft YaHei",sans-serif;font-size:11px}
+.note{font-size:13px;color:#3a3f48;min-height:66px;overflow-wrap:anywhere}
+.note code{font-size:12px}
+.controls{display:flex;align-items:center;gap:8px;margin-top:auto}
+.controls button{border:1.5px solid #d8d0bf;background:#fff;border-radius:9px;padding:5px 13px;font-size:13px;cursor:pointer;color:#22262e;font-family:inherit;transition:.15s}
+.controls button:hover:not(:disabled){border-color:var(--ac);color:var(--ac)}
+.controls button:disabled{opacity:.35;cursor:default}
+.controls .ctr{margin-left:auto;font-family:"JetBrains Mono",Consolas,monospace;font-size:11.5px;color:#959aa3}
+.steps{display:flex;flex-direction:column;gap:1px;max-height:118px;overflow:auto;border-top:1px dashed #e3dccd;padding-top:7px}
+.steps button{text-align:left;background:none;border:0;font-family:"JetBrains Mono",Consolas,monospace;font-size:11px;color:#8a8f98;padding:3px 5px;border-radius:5px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
+.steps button:hover{color:#22262e}
+.steps button.on{background:#f1ece0;color:#22262e}
+/* ---------- stage pieces ---------- */
+.empty{text-align:center;color:#8a8f98;font-size:14px;line-height:1.9}
+.empty span{font-size:12px}
+/* string */
+.ks{display:flex;flex-wrap:wrap;gap:13px;align-items:stretch;justify-content:center;width:100%}
+.keycard{position:relative;background:#fff;border:1.5px solid #d8d0bf;border-radius:10px;padding:9px 12px;min-width:160px;max-width:250px;transition:.22s}
+.keycard .kname{display:flex;justify-content:space-between;gap:8px;align-items:center;font-family:"JetBrains Mono",Consolas,monospace;font-size:11.5px;color:#6b6f78;margin-bottom:6px}
+.keycard .kval{font-size:12.5px;word-break:break-all}
+.keycard .kval.big{font-size:30px;font-weight:700;color:var(--ac);line-height:1.2}
+.keycard.hl{border-color:var(--ac);box-shadow:0 0 0 4px color-mix(in srgb,var(--ac) 17%,transparent);animation:pop .32s}
+.keycard.read{border-color:#1c8a6e;box-shadow:0 0 0 4px rgba(28,138,110,.15)}
+.keycard.ghost{opacity:.8;border-style:dashed;border-color:#c2453f;background:#fff8f6}
+.strike{text-decoration:line-through;color:#c2453f}
+.badge{font-size:10.5px;margin-top:7px;padding:2px 8px;border-radius:6px;display:inline-block}
+.badge.bad{background:#fbe9e6;color:#b23a33}
+.badge.good{background:#e6f4ef;color:#17735d}
+/* hash */
+.obj{display:flex;flex-direction:column;gap:7px;width:min(340px,100%)}
+.obj .ohead{display:flex;justify-content:space-between;align-items:center;font-family:"JetBrains Mono",Consolas,monospace;font-size:11.5px;color:#6b6f78;margin-bottom:2px}
+.frow{display:grid;grid-template-columns:96px 1fr;border:1.5px solid #d8d0bf;border-radius:9px;overflow:hidden;background:#fff;transition:.2s}
+.frow .fn{padding:7px 12px;background:#f7f2e7;font-family:"JetBrains Mono",Consolas,monospace;font-size:12.5px;border-right:1.5px solid #e3dccd;color:#4a4f58}
+.frow .fv{padding:7px 12px;font-size:13.5px;font-weight:500}
+.frow.hl{border-color:var(--ac);box-shadow:0 0 0 4px color-mix(in srgb,var(--ac) 17%,transparent);animation:pop .3s}
+.frow.read{border-color:#1c8a6e;background:#f2faf6}
+/* list */
+.rail{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center}
+.railside{font-size:11px;color:#8a8f98;text-align:center;line-height:1.5;font-family:"JetBrains Mono",Consolas,monospace}
+.cells{display:flex;gap:6px;align-items:center;padding:4px 2px}
+.cell{position:relative;min-width:50px;height:56px;border:1.5px solid #d8d0bf;border-radius:9px;background:#fff;display:flex;align-items:center;justify-content:center;font-family:"JetBrains Mono",Consolas,monospace;transition:.22s}
+.cell .v{font-size:17px;font-weight:600}
+.cell .ix{position:absolute;bottom:-19px;left:0;right:0;text-align:center;font-size:10px;color:#959aa3;white-space:nowrap}
+.cell.hl{border-color:var(--ac);box-shadow:0 0 0 4px color-mix(in srgb,var(--ac) 17%,transparent);animation:pop .3s}
+.cell.range{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 7%,#fff)}
+.cell.read{border-color:#1c8a6e;background:#eef8f4;box-shadow:0 0 0 4px rgba(28,138,110,.14)}
+.cell.passed{opacity:.5}
+.popbadge{font-family:"JetBrains Mono",Consolas,monospace;font-size:11px;background:#e6f4ef;color:#17735d;border-radius:7px;padding:4px 9px;margin-right:4px}
+/* set */
+.setwrap{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;width:100%}
+.setbox{border:1.5px dashed #d8d0bf;border-radius:12px;padding:10px 13px;min-width:118px;background:#fff}
+.setbox .st{font-family:"JetBrains Mono",Consolas,monospace;font-size:11px;color:#6b6f78;margin-bottom:8px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-family:"JetBrains Mono",Consolas,monospace;font-size:13px;padding:4px 12px;border-radius:8px;background:#f7f2e7;border:1.5px solid #e3dccd}
+.chip.hit{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 13%,#fff);animation:pop .3s}
+.chip.ghost{opacity:.38;text-decoration:line-through}
+.chip.absent{border-style:dashed;color:#c2453f;border-color:#e3b5b0;background:#fff8f6;font-size:11.5px}
+.op{font-size:20px;color:#959aa3}
+/* zset */
+.zlist{display:flex;flex-direction:column;gap:7px;width:min(380px,100%)}
+.zhead{display:flex;justify-content:space-between;font-size:11px;color:#959aa3;font-family:"JetBrains Mono",Consolas,monospace}
+.zrow{display:grid;grid-template-columns:16px 30px 1fr 34px;align-items:center;gap:9px;background:#fff;border:1.5px solid #d8d0bf;border-radius:9px;padding:6px 11px;transition:.22s}
+.zrank{font-size:10.5px;color:#959aa3;font-family:"JetBrains Mono",Consolas,monospace}
+.zm{font-family:"JetBrains Mono",Consolas,monospace;font-weight:700;font-size:14px}
+.bar{height:8px;border-radius:99px;background:#efe8da;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ac);opacity:.55;border-radius:99px;transition:width .3s}
+.zs{font-family:"JetBrains Mono",Consolas,monospace;font-size:12px;color:#6b6f78;text-align:right}
+.zrow.hit{border-color:var(--ac);box-shadow:0 0 0 4px color-mix(in srgb,var(--ac) 17%,transparent);animation:pop .3s}
+.zrow.read{border-color:#1c8a6e;background:#f2faf6}
+/* ---------- deep ---------- */
+.deep{margin-top:14px;background:#fffdf9;border:1px solid #e3dccd;border-radius:14px;padding:14px 17px}
+.deep-title{font-size:13px;font-weight:700;letter-spacing:.05em;color:#3a3f48;margin-bottom:11px}
+.deep-title::before{content:"▸ ";color:var(--ac)}
+.cap{font-size:12.5px;color:#3a3f48;margin:10px 0 0}
+.hint{font-size:11.5px;color:#959aa3;margin:6px 0 0}
+.sds{display:flex;gap:8px;flex-wrap:wrap}
+.sds>div{border:1.5px solid #d8d0bf;border-radius:9px;background:#fff;padding:7px 12px;font-family:"JetBrains Mono",Consolas,monospace;font-size:12px}
+.sds-h{display:flex;flex-direction:column;align-items:center;min-width:68px}
+.sds-h span{font-size:10px;color:#959aa3}
+.sds-h b{font-size:14px;color:var(--ac)}
+.sds-buf{flex:1;min-width:210px;display:flex;gap:8px;align-items:center}
+.sds-buf .k{font-size:10px;color:#959aa3;border:1px solid #e3dccd;border-radius:4px;padding:1px 5px}
+.seg{display:inline-flex;border:1px solid #ddd4c3;border-radius:9px;overflow:hidden;margin-bottom:10px;flex-wrap:wrap}
+.seg button{border:0;background:#fff;padding:5px 12px;font-size:12px;cursor:pointer;color:#6b6f78;font-family:inherit}
+.seg button.on{background:#22262e;color:#fff}
+.enc{display:none}
+.enc.on{display:block;animation:fade .2s}
+.strip{display:flex;gap:4px;flex-wrap:wrap}
+.strip span{border:1.5px solid #d8d0bf;background:#fff;border-radius:7px;padding:5px 10px;font-family:"JetBrains Mono",Consolas,monospace;font-size:12px}
+.strip span.k{background:#f7f2e7;color:#6b6f78;font-size:10.5px;display:flex;align-items:center}
+.buckets{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start}
+.bucket{min-width:92px;border:1.5px solid #d8d0bf;border-radius:8px;background:#fff;padding:5px;font-family:"JetBrains Mono",Consolas,monospace;font-size:10.5px;text-align:center;color:#959aa3}
+.bucket b{display:block;background:#f7f2e7;border-radius:5px;padding:4px 6px;color:#22262e;font-weight:500;margin-top:4px;font-size:12px}
+.ql{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;padding:4px 0}
+.qnode{border:1.5px solid #d8d0bf;border-radius:10px;background:#fff;padding:6px;display:flex;gap:4px}
+.qnode i{font-style:normal;font-family:"JetBrains Mono",Consolas,monospace;font-size:12.5px;background:#f7f2e7;border-radius:5px;padding:5px 9px}
+.qarrow{color:var(--ac);font-size:16px}
+.qend{font-size:11px;color:#959aa3;font-family:"JetBrains Mono",Consolas,monospace}
+.skiplist{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,.8fr);gap:14px;align-items:center}
+@media(max-width:900px){.skiplist{grid-template-columns:1fr}}
+.sk{background:#fff;border:1.5px solid #e3dccd;border-radius:12px;padding:6px 6px 4px}
+.sk svg{width:100%;height:auto;display:block}
+.sk text{font-family:"JetBrains Mono",Consolas,monospace;font-size:12px;fill:#22262e;text-anchor:middle}
+.sk .lvlabel{font-size:10.5px;fill:#959aa3}
+.sk .nul{font-size:13px;fill:#b9b09c}
+.sk .band{fill:transparent;transition:.2s}
+.sk .band.on{fill:#f3eee1}
+.sk .tower{fill:#fffdf8;stroke:#b9b09c;stroke-width:1.5;transition:.2s}
+.sk .tower-group.cur .tower{stroke:#c2453f;stroke-width:2.4;fill:#fff6f3}
+.sk .tower-group.headg .tower{fill:#22262e;stroke:#22262e}
+.sk .tower-group.headg text{fill:#fffdf9}
+.sk .edge{stroke:#c9c0ac;stroke-width:1.6;fill:none;marker-end:url(#ah)}
+.sk .edge.trail{stroke:#1c8a6e;stroke-width:2.3;marker-end:url(#ahT)}
+.sk .edge.reject{stroke:#c2453f;stroke-width:2.1;stroke-dasharray:5 4;marker-end:url(#ahR)}
+.skbtns{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.skbtns button{border:1.5px solid #d8d0bf;background:#fff;border-radius:9px;padding:5px 13px;font-size:12.5px;cursor:pointer;font-family:inherit;color:#22262e}
+.skbtns button:hover{border-color:var(--ac);color:var(--ac)}
+.skbtns button.ghostbtn{color:#6b6f78}
+.sklog{font-size:12.5px;color:#3a3f48;background:#faf7f0;border-radius:8px;padding:8px 11px;min-height:54px;margin-top:8px}
+.oneline{margin-top:12px;font-size:12.5px;background:#eef6f2;border:1px solid #cfe6dc;border-radius:11px;padding:10px 13px;color:#1c4a3c}
+.oneline code{background:#ffffffb0}
+.anti{margin-top:11px;font-size:12.5px;background:#fdf3f1;border:1px solid #f0cfc9;border-radius:11px;padding:10px 13px;color:#5a2e2a}
+.cmp{margin-top:12px;background:#fffdf9;border:1px solid #e3dccd;border-radius:14px;padding:14px 17px}
+.cmp-title{font-size:13px;font-weight:700;color:#3a3f48;margin-bottom:10px}
+.cmp-title::before{content:"◧ ";color:var(--ac)}
+.cmpcols{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:760px){.cmpcols{grid-template-columns:1fr}}
+.cmpcol{border:1.5px solid #d8d0bf;border-radius:11px;background:#fff;padding:10px 12px}
+.cmpcol.bad{border-color:#e3b5b0;background:#fffaf9}
+.cmpcol.good{border-color:#b9dccf;background:#f8fdfb}
+.cmpcol .cmph{font-size:12.5px;font-weight:700;margin-bottom:6px}
+.cmpcol.bad .cmph{color:#b23a33}
+.cmpcol.good .cmph{color:#17735d}
+.cmpcol ol{margin:0;padding-left:18px;font-size:12px;color:#3a3f48}
+.cmpcol li{margin:2px 0}
+.cmpfoot{margin-top:7px;font-size:12px;font-weight:600}
+/* ---------- overview ---------- */
+.ovgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:11px;margin:8px 0 20px}
+.ovcard{background:#fffdf9;border:1px solid #e3dccd;border-top:4px solid var(--ac);border-radius:12px;padding:12px 14px;cursor:pointer;transition:.16s}
+.ovcard:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(40,35,20,.09);border-color:var(--ac)}
+.ovcard h3{margin:0 0 4px;font-size:16px;color:var(--ac);font-family:"JetBrains Mono",Consolas,monospace}
+.ovcard .glyph{font-family:"JetBrains Mono",Consolas,monospace;font-size:11.5px;background:#f7f2e7;border-radius:7px;padding:6px 8px;margin:6px 0;color:#3a3f48;white-space:pre;overflow-x:auto}
+.ovcard p{margin:4px 0 0;font-size:12px;color:#6b6f78}
+.ovcard .go{font-size:11px;color:var(--ac);margin-top:6px;display:inline-block}
+h3.sec{font-size:15px;margin:22px 0 9px;color:#22262e;letter-spacing:.3px}
+h3.sec::before{content:"§ ";color:#b9ad96}
+.flow{display:flex;flex-direction:column;gap:8px;background:#fffdf9;border:1px solid #e3dccd;border-radius:14px;padding:15px 16px}
+.frow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+.fq{background:#fff;border:1.5px solid #d8d0bf;border-radius:9px;padding:5px 11px}
+.farrow{color:#959aa3;font-family:"JetBrains Mono",Consolas,monospace;font-size:11.5px}
+.fyes{color:#1c8a6e;font-family:"JetBrains Mono",Consolas,monospace;font-size:11.5px}
+.fno{color:#c2453f;font-family:"JetBrains Mono",Consolas,monospace;font-size:11.5px}
+.fans{font-family:"JetBrains Mono",Consolas,monospace;font-weight:700;border-radius:8px;padding:4px 12px;color:#fff;background:var(--c);font-size:13px}
+.quiz{display:flex;flex-direction:column;gap:9px}
+.qitem{background:#fffdf9;border:1px solid #e3dccd;border-radius:12px;padding:11px 14px}
+.qitem .q{font-size:13.5px;margin-bottom:7px}
+.qbtns{display:flex;gap:6px;flex-wrap:wrap}
+.qbtns button{border:1.5px solid #d8d0bf;background:#fff;border-radius:999px;padding:3px 12px;font-family:"JetBrains Mono",Consolas,monospace;font-size:12px;cursor:pointer;color:#3a3f48}
+.qbtns button:hover{border-color:#b9ad96}
+.qbtns button.right{background:#e6f4ef;border-color:#1c8a6e;color:#135f4c}
+.qbtns button.wrong{background:#fbe9e6;border-color:#c2453f;color:#a3352f;text-decoration:line-through}
+.qfb{font-size:12.5px;margin-top:8px;border-radius:8px;padding:7px 10px;display:none}
+.qfb.show{display:block;animation:fade .2s}
+.qfb.ok{background:#eef6f2;color:#1c4a3c}
+.qfb.no{background:#fdf3f1;color:#7a3b34}
+.foot{max-width:1180px;margin:18px auto 0;padding:0 28px;font-size:11.5px;color:#959aa3}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1>Redis 五大数据结构 · 可视化讲透</h1>
+  <p class="sub">点「下一步」逐条执行命令，看值的结构怎么变；每个结构再往下看「底层怎么存」和「别拿它做什么」。返回值来自 fakeredis 2.41.0 实测（<code>scratch/_redis5_probe.py</code>）；内存布局为示意（Redis 7.x 口径）。</p>
+</header>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="overview" class="active">总览 · 怎么选</button>
+  <button data-tab="string">string</button>
+  <button data-tab="hash">hash</button>
+  <button data-tab="list">list</button>
+  <button data-tab="set">set</button>
+  <button data-tab="zset">zset</button>
+</nav>
+
+<main>
+
+<!-- ===================== 总览 ===================== -->
+<section class="panel active" id="panel-overview">
+  <div class="ovgrid">
+    <div class="ovcard" style="--ac:#2f6fb0" data-goto="string">
+      <h3>string</h3>
+      <div class="glyph">kb:1 → {"id":1,"name":"demo"}</div>
+      <p>一个值，怎么存怎么取。整页缓存 / INCR 计数 / SET NX 锁。</p>
+      <span class="go">点开看 →</span>
+    </div>
+    <div class="ovcard" style="--ac:#6f52c4" data-goto="hash">
+      <h3>hash</h3>
+      <div class="glyph">user:1 → name:张三
+         age:24
+         city:重庆</div>
+      <p>field → value，按字段局部读写。对象资料 / 购物车。</p>
+      <span class="go">点开看 →</span>
+    </div>
+    <div class="ovcard" style="--ac:#1c8a6e" data-goto="list">
+      <h3>list</h3>
+      <div class="glyph">docs:recent → [z][a][b][c]</div>
+      <p>有序、可重复，两端进出。最近 N 个 / 简单队列 / 栈。</p>
+      <span class="go">点开看 →</span>
+    </div>
+    <div class="ovcard" style="--ac:#c06a14" data-goto="set">
+      <h3>set</h3>
+      <div class="glyph">tags:1 → {a, b}   无重复</div>
+      <p>不重复的无序集合。去重 / 标签 / 交并差 / 抽奖。</p>
+      <span class="go">点开看 →</span>
+    </div>
+    <div class="ovcard" style="--ac:#c2453f" data-goto="zset">
+      <h3>zset</h3>
+      <div class="glyph">hot → b:1  c:1  a:5  按分数排好</div>
+      <p>member + score，按分数有序。排行榜 / 延迟队列 / 滑动窗口限流。</p>
+      <span class="go">点开看 →</span>
+    </div>
+  </div>
+
+  <h3 class="sec">选型：拿到需求照这个顺序问</h3>
+  <div class="flow">
+    <div class="frow"><span class="fq">① 值只是"一整块"（整页 JSON / 数字 / 锁）？</span><span class="farrow">— 是 →</span><span class="fans" style="--c:#2f6fb0">string</span></div>
+    <div class="frow"><span class="fq">② 对象的多个字段、经常只改其中一两个？</span><span class="farrow">— 是 →</span><span class="fans" style="--c:#6f52c4">hash</span></div>
+    <div class="frow"><span class="fq">③ 要去重吗？</span><span class="fyes">— 不要 →</span><span class="fq" style="font-size:12px">按顺序 / 队列 / 最近 N 个？</span><span class="farrow">→</span><span class="fans" style="--c:#1c8a6e">list</span></div>
+    <div class="frow"><span class="fno" style="margin-left:86px">— 要 →</span><span class="fq" style="font-size:12px">要按分数排序 / 按分数范围取？</span><span class="farrow">是 →</span><span class="fans" style="--c:#c2453f">zset</span><span class="farrow">；否 →</span><span class="fans" style="--c:#c06a14">set</span></div>
+    <p class="cap" style="margin-top:4px">面试官问"为什么不用 X"就是得分点：排行榜用 set 没分数；去重用 list 重复全在；对象字段用 string 改一个要整读整写；队列用 zset 能做但复杂又费内存。</p>
+  </div>
+
+  <h3 class="sec">选型小测 · 听需求选结构（点错只给提示，不直接给答案）</h3>
+  <div class="quiz" id="quiz"></div>
+</section>
+
+<!-- ===================== string ===================== -->
+<section class="panel" id="panel-string" style="--ac:#2f6fb0">
+  <div class="type-head">
+    <h2>string</h2>
+    <span class="desc">一个键 → 一个字符串值。整块写、整块读。</span>
+    <span class="tags"><span class="tag off">无有序可言</span><span class="tag off">无重复可言</span></span>
+  </div>
+  <div class="work">
+    <div class="stagewrap">
+      <div class="stagehead"><span>值怎么变</span><span>实测 · fakeredis 2.41.0</span></div>
+      <div class="stage" id="stage-string"></div>
+    </div>
+    <aside class="stepbox">
+      <div class="cmdline"><span class="prompt">redis&gt;</span><code id="cmd-string"></code></div>
+      <div class="ret" id="ret-string"></div>
+      <div class="note" id="note-string"></div>
+      <div class="controls">
+        <button id="prev-string">← 上一步</button>
+        <button id="next-string">下一步 →</button>
+        <span class="ctr" id="ctr-string"></span>
+      </div>
+      <div class="steps" id="steps-string"></div>
+    </aside>
+  </div>
+
+  <div class="deep">
+    <div class="deep-title">底层 · string 的真实存储：SDS（简单动态字符串）</div>
+    <div class="sds">
+      <div class="sds-h"><span>len</span><b>24</b></div>
+      <div class="sds-h"><span>alloc</span><b>32</b></div>
+      <div class="sds-buf"><span class="k">buf</span><span>{"id":1,"name":"demo"}\0</span></div>
+    </div>
+    <p class="cap">头部记着 <b>len</b>（现在多长）和 <b>alloc</b>（一共留了多大）：取长度 <b>O(1)</b>，不用像 C 字符串那样扫到 <code>\0</code>；能存 <code>\0</code>（二进制安全）；追加前先看容量、不够先扩容（防溢出）。</p>
+    <div class="strip" style="margin-top:10px">
+      <span class="k">三种编码</span><span>int · 能当整数存</span><span>embstr · 短串，一次分配</span><span>raw · 长串，分开分配</span>
+    </div>
+    <p class="hint">示意：按 Redis 7.x 口径；本机无真实 Redis 进程，OBJECT ENCODING 未实测。</p>
+  </div>
+  <div class="oneline"><b>项目落点：</b><code>knowledge_bases.py:69</code> 用 string 存整页 JSON（带 TTL 抖动）；<code>core/cache.py</code> 的 <code>RedisCache.get/set</code> 就是 GET/SET 的封装；<code>SET NX EX</code> 就是 D4 分布式锁的底座。</div>
+  <div class="anti"><b>× 别拿它做：</b>频繁改 JSON 里某一个字段（整取、反序列化、改、整写回 → 用 <b>hash</b>）；按内容排序或范围查（string 内部对 Redis 不透明 → <b>list / set / zset</b>）。</div>
+</section>
+
+<!-- ===================== hash ===================== -->
+<section class="panel" id="panel-hash" style="--ac:#6f52c4">
+  <div class="type-head">
+    <h2>hash</h2>
+    <span class="desc">一个键 → 一张 field→value 表。读写以 field 为单位。</span>
+    <span class="tags"><span class="tag off">无序</span><span class="tag">field 不重复</span></span>
+  </div>
+  <div class="work">
+    <div class="stagewrap">
+      <div class="stagehead"><span>值怎么变</span><span>实测 · fakeredis 2.41.0</span></div>
+      <div class="stage" id="stage-hash"></div>
+    </div>
+    <aside class="stepbox">
+      <div class="cmdline"><span class="prompt">redis&gt;</span><code id="cmd-hash"></code></div>
+      <div class="ret" id="ret-hash"></div>
+      <div class="note" id="note-hash"></div>
+      <div class="controls">
+        <button id="prev-hash">← 上一步</button>
+        <button id="next-hash">下一步 →</button>
+        <span class="ctr" id="ctr-hash"></span>
+      </div>
+      <div class="steps" id="steps-hash"></div>
+    </aside>
+  </div>
+
+  <div class="cmp">
+    <div class="cmp-title">为什么"只改一个字段"要用 hash：看并发写回</div>
+    <div class="cmpcols">
+      <div class="cmpcol bad">
+        <div class="cmph">string 存整块 JSON（整读整写）</div>
+        <ol>
+          <li>A 读出 <code>{age:22, city:重庆}</code></li>
+          <li>B 读出 <code>{age:22, city:重庆}</code></li>
+          <li>A 改 age=23，整块写回</li>
+          <li>B 改 city=成都，整块写回 → <b>把 A 的 age 盖回 22</b></li>
+        </ol>
+        <div class="cmpfoot">最终 age = 22：A 的修改丢了（丢失更新）</div>
+      </div>
+      <div class="cmpcol good">
+        <div class="cmph">hash 存 field（局部写）</div>
+        <ol>
+          <li>A <code>HSET user:1 age 23</code></li>
+          <li>B <code>HSET user:1 city 成都</code></li>
+          <li>各改各的 field，Redis 单命令原子执行</li>
+        </ol>
+        <div class="cmpfoot">最终 age = 23、city = 成都：互不覆盖</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="deep">
+    <div class="deep-title">底层 · 同一个 hash，两种编码（点按钮切换）</div>
+    <div class="seg">
+      <button class="on" data-enc="hash-small">小数据 · listpack（紧凑）</button>
+      <button data-enc="hash-big">超过阈值 · hashtable（按哈希查）</button>
+    </div>
+    <div class="enc on" data-enc="hash-small">
+      <div class="strip"><span class="k">一块连续内存</span><span>name</span><span>张三</span><span>age</span><span>24</span><span>city</span><span>重庆</span></div>
+      <p class="cap">field 和 value 一个挨一个排在一起：没有指针、省内存；查找要逐项扫，但 field 只有几个时扫得飞快。</p>
+    </div>
+    <div class="enc" data-enc="hash-big">
+      <div class="buckets">
+        <div class="bucket">bucket 0<b>name → 张三</b></div>
+        <div class="bucket">bucket 1<b>（空）</b></div>
+        <div class="bucket">bucket 2<b>age → 24</b></div>
+        <div class="bucket">bucket 3<b>city → 重庆</b></div>
+      </div>
+      <p class="cap">field 多了 / 值大了 → 换成哈希表：对 field 算哈希直接落桶，读写 O(1)；代价是桶数组 + 指针，内存更大。阈值在配置里，Redis 自动切。</p>
+    </div>
+    <p class="hint">示意：按 Redis 7.x 口径；本机无真实 Redis 进程，OBJECT ENCODING 未实测。</p>
+  </div>
+  <div class="anti"><b>× 别拿它做：</b>按 value 排序 / 范围查（hash 按 field 哈希、没有顺序 → <b>zset</b>）；给单个 field 设 TTL（TTL 只能设在整把 key 上，"某个字段 5 分钟后过期"要拆 key 或换 zset 用 score 记到期时间；7.4 的 HEXPIRE 认脸）；只读整块、从不局部改（string 存 JSON 更省一层结构）。</div>
+</section>
+
+<!-- ===================== list ===================== -->
+<section class="panel" id="panel-list" style="--ac:#1c8a6e">
+  <div class="type-head">
+    <h2>list</h2>
+    <span class="desc">一个键 → 一条线，左右两端都能进出，按位置排。</span>
+    <span class="tags"><span class="tag">按插入位置有序</span><span class="tag">可重复</span></span>
+  </div>
+  <div class="work">
+    <div class="stagewrap">
+      <div class="stagehead"><span>值怎么变</span><span>实测 · fakeredis 2.41.0</span></div>
+      <div class="stage" id="stage-list"></div>
+    </div>
+    <aside class="stepbox">
+      <div class="cmdline"><span class="prompt">redis&gt;</span><code id="cmd-list"></code></div>
+      <div class="ret" id="ret-list"></div>
+      <div class="note" id="note-list"></div>
+      <div class="controls">
+        <button id="prev-list">← 上一步</button>
+        <button id="next-list">下一步 →</button>
+        <span class="ctr" id="ctr-list"></span>
+      </div>
+      <div class="steps" id="steps-list"></div>
+    </aside>
+  </div>
+
+  <div class="deep">
+    <div class="deep-title">底层 · quicklist：双向链表，每个节点里装一个 listpack</div>
+    <div class="ql">
+      <span class="qend">head</span>
+      <div class="qnode"><i>z</i><i>a</i><i>b</i></div><span class="qarrow">⇄</span>
+      <div class="qnode"><i>c</i><i>d</i></div><span class="qarrow">⇄</span>
+      <div class="qnode"><i>e</i></div>
+      <span class="qend">tail</span>
+    </div>
+    <p class="cap"><b>头尾进出 O(1)</b>：LPUSH / LPOP / RPUSH / RPOP 只是改两端指针、在节点里加或删一格；<b>按下标取 O(n)</b>：LINDEX 得顺着链一节点一节点数过去（所以上面 LINDEX 1 = b 是"走过 a 才到 b"）。</p>
+    <p class="cap"><b>栈还是队列，看从哪头进出：</b><code>LPUSH + LPOP</code> 同端 = 栈；<code>LPUSH + RPOP</code> 两端 = 队列；<code>LPUSH + LTRIM</code> = 最近 N 个。</p>
+    <p class="hint">示意：按 Redis 7.x 口径；本机无真实 Redis 进程，OBJECT ENCODING 未实测。</p>
+  </div>
+  <div class="oneline"><b>可落点：</b>"最近浏览的 10 个知识库" = <code>LPUSH recent:uid kb_id</code> + <code>LTRIM recent:uid 0 9</code> 两条命令。</div>
+  <div class="anti"><b>× 别拿它做：</b>去重（可重复 → <b>set / zset</b>）；按值查找或排序（只能全扫 O(n)）；可靠的 MQ（LPOP 出队就没了，消费者崩了消息丢，没有 ack、没有消费组 → <b>Stream 或 W11 的 MQ</b>）。</div>
+</section>
+
+<!-- ===================== set ===================== -->
+<section class="panel" id="panel-set" style="--ac:#c06a14">
+  <div class="type-head">
+    <h2>set</h2>
+    <span class="desc">一个键 → 一个只有成员、没有重复、没有顺序的袋子。</span>
+    <span class="tags"><span class="tag off">无序</span><span class="tag">不重复</span></span>
+  </div>
+  <div class="work">
+    <div class="stagewrap">
+      <div class="stagehead"><span>值怎么变</span><span>实测 · fakeredis 2.41.0</span></div>
+      <div class="stage" id="stage-set"></div>
+    </div>
+    <aside class="stepbox">
+      <div class="cmdline"><span class="prompt">redis&gt;</span><code id="cmd-set"></code></div>
+      <div class="ret" id="ret-set"></div>
+      <div class="note" id="note-set"></div>
+      <div class="controls">
+        <button id="prev-set">← 上一步</button>
+        <button id="next-set">下一步 →</button>
+        <span class="ctr" id="ctr-set"></span>
+      </div>
+      <div class="steps" id="steps-set"></div>
+    </aside>
+  </div>
+
+  <div class="deep">
+    <div class="deep-title">底层 · set 的两种编码（点按钮切换）</div>
+    <div class="seg">
+      <button class="on" data-enc="set-small">全整数的小集合 · intset</button>
+      <button data-enc="set-big">超过阈值 · hashtable</button>
+    </div>
+    <div class="enc on" data-enc="set-small">
+      <div class="strip"><span class="k">intset（有序整数数组）</span><span>3</span><span>7</span><span>11</span><span>20</span></div>
+      <p class="cap">成员全是整数且个数少 → 排好序的整数数组，二分查找 O(log n)，一块连续内存、特别省；元素一多或混进字符串就换编码。</p>
+    </div>
+    <div class="enc" data-enc="set-big">
+      <div class="buckets">
+        <div class="bucket">bucket …<b>a</b></div>
+        <div class="bucket">bucket …<b>b</b></div>
+        <div class="bucket">bucket …<b>c</b></div>
+      </div>
+      <p class="cap">换哈希表：判断"在不在"（SISMEMBER）、去重、交并差都是集合操作；代价是占内存更多。小集合另有一套 listpack 紧凑编码（认脸）。</p>
+    </div>
+    <p class="hint">示意：按 Redis 7.x 口径；本机无真实 Redis 进程，OBJECT ENCODING 未实测。</p>
+  </div>
+  <div class="oneline"><b>落地写法：</b>标签：<code>SADD kb_tags:{id} 标签…</code>；同时打了两个标签的库 → 两个"标签→库集合"做 <code>SINTER</code>，或直接对库的标签集合求交集。</div>
+  <div class="anti"><b>× 别拿它做：</b>想要顺序 / 最近 N 个（无序 → <b>list</b>）；要按分数排（没分数 → <b>zset</b>）；亿级"在不在"去重（占内存 → 布隆过滤器，认脸）。</div>
+</section>
+
+<!-- ===================== zset ===================== -->
+<section class="panel" id="panel-zset" style="--ac:#c2453f">
+  <div class="type-head">
+    <h2>zset</h2>
+    <span class="desc">一个键 → 每个 member 挂一个 score，整体按 (score, member) 排好队。</span>
+    <span class="tags"><span class="tag">按 score 有序</span><span class="tag">member 不重复</span></span>
+  </div>
+  <div class="work">
+    <div class="stagewrap">
+      <div class="stagehead"><span>值怎么变</span><span>实测 · fakeredis 2.41.0</span></div>
+      <div class="stage" id="stage-zset"></div>
+    </div>
+    <aside class="stepbox">
+      <div class="cmdline"><span class="prompt">redis&gt;</span><code id="cmd-zset"></code></div>
+      <div class="ret" id="ret-zset"></div>
+      <div class="note" id="note-zset"></div>
+      <div class="controls">
+        <button id="prev-zset">← 上一步</button>
+        <button id="next-zset">下一步 →</button>
+        <span class="ctr" id="ctr-zset"></span>
+      </div>
+      <div class="steps" id="steps-zset"></div>
+    </aside>
+  </div>
+
+  <div class="deep">
+    <div class="deep-title">底层 · zset = 跳表（排序 + 范围）+ 哈希表（ZSCORE O(1)）两件套</div>
+    <div class="skiplist">
+      <div class="sk">
+        <svg id="sk-svg" viewBox="0 0 720 212" aria-label="跳表示意">
+          <defs>
+            <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 z" fill="#c9c0ac"/>
+            </marker>
+            <marker id="ahT" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 z" fill="#1c8a6e"/>
+            </marker>
+            <marker id="ahR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 z" fill="#c2453f"/>
+            </marker>
+          </defs>
+          <rect class="band" data-lv="3" x="8" y="22" width="704" height="40" rx="8"/>
+          <rect class="band" data-lv="2" x="8" y="80" width="704" height="40" rx="8"/>
+          <rect class="band" data-lv="1" x="8" y="138" width="704" height="54" rx="8"/>
+          <text class="lvlabel" x="28" y="42">L3</text>
+          <text class="lvlabel" x="28" y="100">L2</text>
+          <text class="lvlabel" x="28" y="158">L1</text>
+          <g class="tower-group headg" data-node="head"><rect class="tower" x="48" y="24" width="56" height="168" rx="8"/><text x="76" y="108">head</text></g>
+          <g class="tower-group" data-node="b"><rect class="tower" x="168" y="82" width="56" height="110" rx="8"/><text x="196" y="137">b·1</text></g>
+          <g class="tower-group" data-node="c"><rect class="tower" x="304" y="140" width="56" height="52" rx="8"/><text x="332" y="166">c·1</text></g>
+          <g class="tower-group" data-node="a"><rect class="tower" x="440" y="24" width="56" height="168" rx="8"/><text x="468" y="108">a·5</text></g>
+          <g class="tower-group" data-node="d"><rect class="tower" x="576" y="140" width="56" height="52" rx="8"/><text x="604" y="166">d·9</text></g>
+          <path id="sk-L3-head-a" class="edge" d="M104 42 H 434"/>
+          <path id="sk-L3-a-null" class="edge" d="M496 42 H 666"/>
+          <path id="sk-L2-head-b" class="edge" d="M104 100 H 162"/>
+          <path id="sk-L2-b-a" class="edge" d="M224 100 H 434"/>
+          <path id="sk-L2-a-null" class="edge" d="M496 100 H 666"/>
+          <path id="sk-L1-head-b" class="edge" d="M104 158 H 162"/>
+          <path id="sk-L1-b-c" class="edge" d="M224 158 H 298"/>
+          <path id="sk-L1-c-a" class="edge" d="M360 158 H 434"/>
+          <path id="sk-L1-a-d" class="edge" d="M496 158 H 570"/>
+          <path id="sk-L1-d-null" class="edge" d="M632 158 H 666"/>
+          <text class="nul" x="676" y="46">∅</text>
+          <text class="nul" x="676" y="104">∅</text>
+          <text class="nul" x="676" y="162">∅</text>
+        </svg>
+        <div class="skbtns">
+          <button id="sk-btn">▶ 开始查找（目标：score ≤ 4 的最后一个）</button>
+          <button id="sk-reset" class="ghostbtn">重置</button>
+        </div>
+        <div class="sklog" id="sk-log">按「开始查找」：在跳表里找位置，看它怎么跳着走（跳表结构为示意）。</div>
+      </div>
+      <div>
+        <div class="strip" style="margin-bottom:8px"><span class="k">hashtable</span><span>a → 5.0</span><span>b → 1.0</span><span>c → 1.0</span></div>
+        <p class="cap" style="margin-top:0">哈希表管 <b>ZSCORE</b>：给 member 直接查分数，O(1)。跳表管 <b>ZRANGE / ZRANGEBYSCORE / 排行榜 / 限流</b>：先跳着定位起点，再顺着最底层链扫。</p>
+        <p class="hint">为什么不用红黑树：范围查询定位起点后顺链扫很自然；改指针不用旋转，实现简单；层数随机、内存可调。小 zset 用 listpack 紧凑存（认脸）。</p>
+      </div>
+    </div>
+    <div class="oneline"><b>项目落点 · D4 滑动窗口限流（同一个 zset）：</b><code>ZADD rl:login:IP now reqId</code> → <code>ZREMRANGEBYSCORE rl:login:IP -inf (now-60)</code> 清掉窗口外的 → <code>ZCARD rl:login:IP</code> 数窗口内还剩几条。</div>
+  </div>
+  <div class="anti"><b>× 别拿它做：</b>只要去重、不要排序（set 更省内存，zset 每个 member 多存 score + 跳表索引）；只要"最新 N 个"且不需要去重 / 按分数范围查（list 就够）。</div>
+</section>
+
+</main>
+
+<p class="foot">W10-D5补 · 配套 <code>D5补-Redis五大数据结构-教材.md</code>。命令语义实测：fakeredis 2.41.0 / <code>scratch/_redis5_probe.py</code>（含补测 LTRIM、LPUSH x、ZREVRANGE 同分顺序）；编码与内存布局按 Redis 7.x 口径示意，本机无真实 Redis，OBJECT ENCODING 未实测。</p>
+
+<script>
+(function(){
+  'use strict';
+  var $ = function(s){ return document.querySelector(s); };
+  var $$ = function(s){ return Array.prototype.slice.call(document.querySelectorAll(s)); };
+  function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+  /* ---------------- tabs ---------------- */
+  $$('.tabs button').forEach(function(b){
+    b.addEventListener('click', function(){
+      $$('.tabs button').forEach(function(x){ x.classList.toggle('active', x===b); });
+      $$('.panel').forEach(function(p){ p.classList.toggle('active', p.id==='panel-'+b.dataset.tab); });
+      window.scrollTo(0,0);
+    });
+  });
+  function goTab(name){
+    var b = document.querySelector('.tabs button[data-tab="'+name+'"]');
+    if(b){ b.click(); }
+  }
+  $$('.ovcard').forEach(function(c){
+    c.addEventListener('click', function(){ goTab(c.dataset.goto); });
+  });
+
+  /* ---------------- stepper engine ---------------- */
+  function build(init, steps){
+    var states = [ init ];
+    steps.forEach(function(st){
+      var n = JSON.parse(JSON.stringify(states[states.length-1]));
+      n._hl = st.hl || '';
+      if(st.apply){ st.apply(n); }
+      states.push(n);
+    });
+    return states;
+  }
+  var MOUNTS = {};
+  function mount(type, cfg){
+    var states = build(cfg.init, cfg.steps);
+    var idx = 0;
+    var stage = $('#stage-'+type), cmd = $('#cmd-'+type), ret = $('#ret-'+type),
+        note = $('#note-'+type), ctr = $('#ctr-'+type), list = $('#steps-'+type),
+        prev = $('#prev-'+type), next = $('#next-'+type);
+    list.innerHTML = cfg.steps.map(function(s,i){
+      return '<button data-i="'+(i+1)+'" title="'+esc(s.cmd)+'">'+(i+1)+'. '+esc(s.cmd)+'</button>';
+    }).join('');
+    list.addEventListener('click', function(e){
+      var b = e.target.closest('button');
+      if(b){ idx = +b.dataset.i; paint(); }
+    });
+    prev.addEventListener('click', function(){ if(idx>0){ idx--; paint(); } });
+    next.addEventListener('click', function(){ if(idx<cfg.steps.length){ idx++; paint(); } });
+    function paint(){
+      var st = states[idx];
+      stage.innerHTML = cfg.render(st, idx);
+      if(idx===0){
+        cmd.textContent = '（等待第一条命令）';
+        ret.innerHTML = '';
+        note.textContent = cfg.intro || '点「下一步」，或点下面任一命令直接跳过去。';
+      } else {
+        var s = cfg.steps[idx-1];
+        cmd.textContent = s.cmd;
+        ret.innerHTML = '<b>返回</b>' + esc(s.ret);
+        note.innerHTML = s.note;
+      }
+      ctr.textContent = idx + ' / ' + cfg.steps.length;
+      prev.disabled = (idx===0);
+      next.disabled = (idx===cfg.steps.length);
+      Array.prototype.forEach.call(list.children, function(b,i){ b.classList.toggle('on', i+1===idx); });
+    }
+    paint();
+    return { goto: function(i){ idx = i; paint(); } };
+  }
+
+  /* ================= string ================= */
+  MOUNTS.string = mount('string', {
+    intro: 'keyspace 为空。点「下一步」执行第一条命令 SET kb:1 ...，看它怎么变成一个键值对。',
+    init: { kb:null, lock:null, reject:null, counter:null },
+    steps: [
+      { cmd: 'SET kb:1 \'{"id":1,"name":"demo"}\' EX 60', ret:'OK', hl:'kb',
+        note: '写入一个 string：键 <code>kb:1</code> → 值是一整块 JSON，挂 60 秒 TTL。这就是项目里知识库列表缓存的形状。',
+        apply: function(s){ s.kb = { v:'{"id":1,"name":"demo"}', ttl:60 }; } },
+      { cmd: 'GET kb:1', ret:'b\'{"id":1,"name":"demo"}\'', hl:'kb-read',
+        note: '整块读出、原样返回——不解析、不拆字段。redis-py 默认返回 bytes，所以要 decode 再 <code>json.loads</code>。' },
+      { cmd: 'SET lock:1 v1 NX EX 10', ret:'True', hl:'lock',
+        note: '<b>NX</b> = 键不存在才写。第一次抢锁：<code>lock:1</code> 不存在 → 写入 v1，返回 True。',
+        apply: function(s){ s.lock = { v:'v1' }; } },
+      { cmd: 'SET lock:1 v2 NX EX 10', ret:'None', hl:'lock-reject',
+        note: '键已存在 → <b>NX 拒绝写入</b>，v2 根本没进去，锁仍归 v1。这就是 D4 分布式锁的 SETNX 底座。',
+        apply: function(s){ s.reject = 'v2'; } },
+      { cmd: 'INCR counter', ret:'1', hl:'counter',
+        note: '键不存在当 0，原子 +1 → 1。一条命令完成"读-加-写"，中间没有别的命令能插进来。',
+        apply: function(s){ s.reject = null; s.counter = 1; } },
+      { cmd: 'INCR counter', ret:'2', hl:'counter',
+        note: '再 +1 → 2。计数类场景（阅读量、限流计数）优先想它，而不是 GET 出来在 Python 里加。',
+        apply: function(s){ s.counter = 2; } }
+    ],
+    render: function(st){
+      var hl = st._hl || '';
+      if(!st.kb && !st.lock && st.counter===null){
+        return '<div class="empty">keyspace 为空<br><span>点「下一步」执行 SET kb:1 ...</span></div>';
+      }
+      var h = '<div class="ks">';
+      if(st.kb){
+        h += '<div class="keycard '+(hl==='kb'?'hl':(hl==='kb-read'?'read':''))+'">'
+           +   '<div class="kname"><span>kb:1</span><span class="pill">string · TTL '+st.kb.ttl+'s</span></div>'
+           +   '<div class="kval mono">'+esc(st.kb.v)+'</div>'
+           +   (hl==='kb-read' ? '<span class="badge good">GET → 整块返回</span>' : '')
+           + '</div>';
+      }
+      if(st.lock){
+        h += '<div class="keycard '+(hl==='lock'?'hl':'')+'">'
+           +   '<div class="kname"><span>lock:1</span><span class="pill">NX · TTL 10s</span></div>'
+           +   '<div class="kval mono">'+esc(st.lock.v)+'</div>'
+           + '</div>';
+      }
+      if(st.reject){
+        h += '<div class="keycard ghost">'
+           +   '<div class="kname"><span>lock:1</span><span class="pill">SET v2 NX</span></div>'
+           +   '<div class="kval mono strike">'+esc(st.reject)+'</div>'
+           +   '<span class="badge bad">✗ 已存在，拒绝写入</span>'
+           + '</div>';
+      }
+      if(st.counter!==null){
+        h += '<div class="keycard counter '+(hl==='counter'?'hl':'')+'">'
+           +   '<div class="kname"><span>counter</span><span class="pill">string · 整数</span></div>'
+           +   '<div class="kval big mono">'+st.counter+'</div>'
+           + '</div>';
+      }
+      return h + '</div>';
+    }
+  });
+
+  /* ================= hash ================= */
+  MOUNTS.hash = mount('hash', {
+    intro: '还没有 user:1。执行 HSET，一次写进三个 field。',
+    init: { fields:{} },
+    steps: [
+      { cmd: 'HSET user:1 name 张三 age 22 city 重庆', ret:'3', hl:'name,age,city',
+        note: '返回 3 = 新增了 3 个 field。一个 key 下面是一张 field→value 表。',
+        apply: function(s){ s.fields = { name:'张三', age:22, city:'重庆' }; } },
+      { cmd: 'HSET user:1 age 23', ret:'0', hl:'age',
+        note: '返回值是<b>新增个数</b>：age 已存在 → 0。它是<b>更新</b>不是新增；name、city 一个字节都没动。',
+        apply: function(s){ s.fields.age = 23; } },
+      { cmd: 'HGET user:1 age', ret:'b\'23\'', hl:'age-read',
+        note: '只读一个 field：按 field 哈希定位 O(1)。不用把整个对象取回来、反序列化、再取 age。' },
+      { cmd: 'HINCRBY user:1 age 1', ret:'24', hl:'age',
+        note: '对单个 field 原子 +1，返回新值 24。计数类字段不用整对象读写。',
+        apply: function(s){ s.fields.age = 24; } },
+      { cmd: 'HGETALL user:1', ret:'{name: 张三, age: 24, city: 重庆}', hl:'name,age,city',
+        note: '全量读。只有确实要整个对象时才用它；只改一个字段时别拿它。' }
+    ],
+    render: function(st){
+      var ks = Object.keys(st.fields || {});
+      if(!ks.length){ return '<div class="empty">还没有 user:1<br><span>点「下一步」执行 HSET</span></div>'; }
+      var readAge = (st._hl === 'age-read');
+      var hits = readAge ? ['age'] : (st._hl || '').split(',');
+      var h = '<div class="obj"><div class="ohead"><span>hash · user:1</span><span class="pill">'+ks.length+' field</span></div>';
+      ks.forEach(function(f){
+        var cls = '';
+        if(hits.indexOf(f) !== -1){ cls = 'hl' + (readAge ? ' read' : ''); }
+        h += '<div class="frow '+cls+'"><span class="fn">'+esc(f)+'</span><span class="fv">'+esc(String(st.fields[f]))+'</span></div>';
+      });
+      return h + '</div>';
+    }
+  });
+
+  /* ================= list ================= */
+  MOUNTS.list = mount('list', {
+    intro: 'docs:recent 不存在。点「下一步」，从右边推进 a、b、c。',
+    init: { items:[], popped:null },
+    steps: [
+      { cmd: 'RPUSH docs:recent a b c', ret:'3', hl:'range',
+        note: '从<b>右端</b>依次推进 a、b、c：列表变成 [a, b, c]，左端是 a。返回新长度 3。',
+        apply: function(s){ s.items = ['a','b','c']; s.popped = null; } },
+      { cmd: 'LPUSH docs:recent z', ret:'4', hl:'0',
+        note: '从<b>左端</b>推进 z：头变了，[z, a, b, c]。返回新长度 4。',
+        apply: function(s){ s.items = ['z','a','b','c']; } },
+      { cmd: 'LRANGE docs:recent 0 -1', ret:'[z, a, b, c]', hl:'range',
+        note: '<b>0</b> = 左端第一个，<b>-1</b> = 右端最后一个，范围两端都包含。' },
+      { cmd: 'LPOP docs:recent', ret:'z', hl:'pop',
+        note: '左端弹出 z 并返回它，剩下 [a, b, c]。<b>弹出就没了</b>——这正是不能拿它当可靠 MQ 的原因。',
+        apply: function(s){ s.popped = s.items.shift(); } },
+      { cmd: 'LINDEX docs:recent 1', ret:'b', hl:'idx-1',
+        note: '按下标取：从左数 0 → a，1 → b。没有"下标直达"，要顺着链走，O(n)。' },
+      { cmd: 'LPUSH docs:recent x', ret:'4', hl:'0',
+        note: '左端再进一个 x：[x, a, b, c]。',
+        apply: function(s){ s.items = ['x','a','b','c']; } },
+      { cmd: 'LTRIM docs:recent 0 2', ret:'True', hl:'range',
+        note: '只保留下标 0..2 → [x, a, b]，后面全部丢掉。"最近 N 个"就是 <code>LPUSH</code> + <code>LTRIM 0 N-1</code> 两步。',
+        apply: function(s){ s.items = s.items.slice(0,3); } }
+    ],
+    render: function(st){
+      if(!st.items.length && !st.popped){
+        return '<div class="empty">docs:recent 不存在<br><span>点「下一步」执行 RPUSH</span></div>';
+      }
+      var hl = st._hl || '';
+      var idxCell = (hl.indexOf('idx-') === 0) ? parseInt(hl.split('-')[1], 10) : null;
+      var h = '<div class="rail"><div class="railside">L · 头<br>LPUSH / LPOP</div><div class="cells">';
+      if(hl === 'pop' && st.popped){
+        h += '<span class="popbadge">LPOP → ' + esc(st.popped) + ' 已出队</span>';
+      }
+      st.items.forEach(function(v,i){
+        var cls = '';
+        if(hl === '0' && i === 0){ cls = 'hl'; }
+        else if(hl === 'range'){ cls = 'range'; }
+        else if(idxCell !== null){ cls = (i === idxCell) ? 'read' : (i < idxCell ? 'passed' : ''); }
+        var ix = (i === st.items.length - 1) ? (i + ' · -1') : String(i);
+        h += '<div class="cell '+cls+'"><span class="v">'+esc(v)+'</span><span class="ix">'+ix+'</span></div>';
+      });
+      h += '</div><div class="railside">R · 尾<br>RPUSH / RPOP</div></div>';
+      return h;
+    }
+  });
+
+  /* ================= set ================= */
+  MOUNTS.set = mount('set', {
+    intro: 'tags:1、tags:2 都还不存在。点「下一步」执行 SADD。',
+    init: { a:[], b:[], dup:false, inter:null },
+    steps: [
+      { cmd: 'SADD tags:1 a b a', ret:'2', hl:'a,b',
+        note: '返回<b>真正新增的个数</b>：第二个 a 撞了重复，被忽略 → 只算 2 个。集合变成 {a, b}。',
+        apply: function(s){ s.a = ['a','b']; s.dup = true; } },
+      { cmd: 'SCARD tags:1', ret:'2', hl:'',
+        note: '数集合里有几个成员 → 2。',
+        apply: function(s){ s.dup = false; } },
+      { cmd: 'SISMEMBER tags:1 c', ret:'0', hl:'miss',
+        note: '查 c 在不在：0 = 不在，1 = 在。按哈希查 O(1)，不用把整个集合拉回来。' },
+      { cmd: 'SADD tags:1 a', ret:'0', hl:'a',
+        note: 'a 已经在集合里 → 返回 0，集合一点没变。' },
+      { cmd: 'SADD tags:2 b c', ret:'2', hl:'b,c',
+        note: '第二个集合 {b, c} 出现。注意 b 在两个集合里各自独立存在。',
+        apply: function(s){ s.b = ['b','c']; } },
+      { cmd: 'SINTER tags:1 tags:2', ret:'[b]', hl:'inter',
+        note: '交集在 <b>Redis 端</b>算完，只把结果 b 传回来——不用把两个集合都拉回 Python 再求交集。',
+        apply: function(s){ s.inter = ['b']; } }
+    ],
+    render: function(st){
+      if(!st.a.length){ return '<div class="empty">还没有 tags:1<br><span>点「下一步」执行 SADD</span></div>'; }
+      var hl = st._hl || '';
+      function chips(arr, hi){
+        var s = '';
+        arr.forEach(function(v){
+          s += '<span class="chip '+(hi.indexOf(v)!==-1 ? 'hit' : '')+'">'+esc(v)+'</span>';
+        });
+        return s;
+      }
+      var hiA = [], hiB = [];
+      if(hl === 'a,b'){ hiA = ['a','b']; }
+      else if(hl === 'a'){ hiA = ['a']; }
+      else if(hl === 'b,c'){ hiB = ['b','c']; }
+      else if(hl === 'inter'){ hiA = ['b']; hiB = ['b']; }
+      var h = '<div class="setwrap">';
+      h += '<div class="setbox"><div class="st">set · tags:1 · SCARD '+st.a.length+'</div><div class="chips">'
+         + chips(st.a, hiA)
+         + (st.dup ? '<span class="chip ghost">a</span>' : '')
+         + (hl === 'miss' ? '<span class="chip absent">c ✗ 不在</span>' : '')
+         + '</div></div>';
+      if(st.b.length){
+        h += '<span class="op">' + (st.inter ? '∩' : '') + '</span>'
+           + '<div class="setbox"><div class="st">set · tags:2 · SCARD '+st.b.length+'</div><div class="chips">'
+           + chips(st.b, hiB) + '</div></div>';
+      }
+      if(st.inter){
+        h += '<span class="op">=</span>'
+           + '<div class="setbox"><div class="st">SINTER 结果</div><div class="chips"><span class="chip hit">b</span></div></div>';
+      }
+      return h + '</div>';
+    }
+  });
+
+  /* ================= zset ================= */
+  MOUNTS.zset = mount('zset', {
+    intro: 'hot 还不存在。点「下一步」一条条 ZADD，看它怎么排好队。',
+    init: { entries:[], rev:false },
+    steps: [
+      { cmd: 'ZADD hot 1 a', ret:'1', hl:'a',
+        note: '新增 member a，score=1。返回 1 = 新增了 1 个 member。',
+        apply: function(s){ s.entries = [{m:'a',s:1}]; s.rev = false; } },
+      { cmd: 'ZADD hot 5 a', ret:'0', hl:'a',
+        note: '<b>同一个 member 再 ZADD = 更新 score</b>，返回 0（没有新增），集合里 a 仍然只有一条，分数 1 → 5。限流 member 用纯时间戳就栽在这。',
+        apply: function(s){ s.entries = [{m:'a',s:5}]; } },
+      { cmd: 'ZADD hot 1 b 1 c', ret:'2', hl:'b,c',
+        note: '新增 b、c 都是 1 分。同分怎么排？按 member <b>字典序升序</b>：b 在 c 前 → [b, c, a]。',
+        apply: function(s){ s.entries = [{m:'b',s:1},{m:'c',s:1},{m:'a',s:5}]; } },
+      { cmd: 'ZCARD hot', ret:'3', hl:'',
+        note: '数 member 个数 = 3。a 被更新过一次，仍然只算 1 条。' },
+      { cmd: 'ZSCORE hot a', ret:'5.0', hl:'a-read',
+        note: '按 member 查 score：走旁边的<b>哈希表</b>，O(1)，不用扫跳表。' },
+      { cmd: 'ZRANGE hot 0 -1', ret:'[b, c, a]', hl:'b,c,a',
+        note: '按 score 升序：b(1)、c(1)、a(5)；同分 b 在 c 前。' },
+      { cmd: 'ZREVRANGE hot 0 1 WITHSCORES', ret:'[(a, 5.0), (c, 1.0)]', hl:'a,c',
+        note: '降序取前 2 = 排行榜。注意第 2 名是 <b>c</b> 不是 b：降序时同分按 member 字典序<b>降序</b>（实测）。要自定义同分次序，把序号拼进 member。',
+        apply: function(s){ s.rev = true; } },
+      { cmd: 'ZRANGEBYSCORE hot 1 1', ret:'[b, c]', hl:'b,c',
+        note: '按分数范围取，两端都是闭区间：score ∈ [1, 1] 只有 b、c。延迟队列就是 <code>ZRANGEBYSCORE key 0 now</code>。',
+        apply: function(s){ s.rev = false; } }
+    ],
+    render: function(st){
+      if(!st.entries.length){ return '<div class="empty">hot 还不存在<br><span>点「下一步」执行 ZADD</span></div>'; }
+      var list = st.rev ? st.entries.slice().reverse() : st.entries;
+      var read = (st._hl === 'a-read');
+      var hits = (st._hl || '').replace('-read','').split(',');
+      var h = '<div class="zlist"><div class="zhead"><span>'
+            + (st.rev ? '降序：score ↓（同分 member 字典序 ↓）' : '升序：score ↑（同分 member 字典序 ↑）')
+            + '</span><span>ZSET · hot</span></div>';
+      list.forEach(function(e,i){
+        var hit = hits.indexOf(e.m) !== -1;
+        h += '<div class="zrow '+(hit?'hit':'')+(hit&&read?' read':'')+'">'
+           +   '<span class="zrank">'+(i+1)+'</span>'
+           +   '<span class="zm">'+esc(e.m)+'</span>'
+           +   '<span class="bar"><i style="width:'+Math.round(e.s/5*100)+'%"></i></span>'
+           +   '<span class="zs">'+e.s.toFixed(1)+'</span>'
+           + '</div>';
+      });
+      return h + '</div>';
+    }
+  });
+
+  /* ---------------- segmented toggles ---------------- */
+  $$('.seg').forEach(function(seg){
+    var wrap = seg.parentElement;
+    seg.querySelectorAll('button').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        seg.querySelectorAll('button').forEach(function(x){ x.classList.toggle('on', x===btn); });
+        wrap.querySelectorAll('.enc').forEach(function(e){
+          e.classList.toggle('on', e.dataset.enc === btn.dataset.enc);
+        });
+      });
+    });
+  });
+
+  /* ---------------- skiplist search ---------------- */
+  var SK = [
+    { t:'从最高层 L3 的 head 出发。目标：找 score ≤ 4 的最后一个节点（4 不在表里，最终会落到它的前驱）。', node:'head', lv:3, trail:[], reject:null },
+    { t:'L3：head 的下一个是 a·5，5 > 4 → 不能走过去，降一层到 L2。', node:'head', lv:2, trail:[], reject:'L3-head-a' },
+    { t:'L2：head 的下一个是 b·1，1 ≤ 4 → 走过去，到 b。', node:'b', lv:2, trail:['L2-head-b'], reject:null },
+    { t:'L2：b 的下一个是 a·5，5 > 4 → 不走，降一层到 L1。', node:'b', lv:1, trail:['L2-head-b'], reject:'L2-b-a' },
+    { t:'L1：b 的下一个是 c·1，1 ≤ 4 → 走过去，到 c。', node:'c', lv:1, trail:['L2-head-b','L1-b-c'], reject:null },
+    { t:'L1：c 的下一个是 a·5，5 > 4，已经是最低层 → 停。c 就是 ≤ 4 的最后一个节点。纯链表要一个个数过来；跳表靠上面几层"快车道"跳过了大部分。', node:'c', lv:1, trail:['L2-head-b','L1-b-c'], reject:'L1-c-a' }
+  ];
+  var skIdx = -1;
+  var skSvg = $('#sk-svg'), skLog = $('#sk-log'), skBtn = $('#sk-btn');
+  function drawSk(i){
+    skSvg.querySelectorAll('.tower-group').forEach(function(g){ g.classList.remove('cur'); });
+    skSvg.querySelectorAll('.band').forEach(function(b){ b.classList.remove('on'); });
+    skSvg.querySelectorAll('.edge').forEach(function(e){ e.classList.remove('trail','reject'); });
+    if(i < 0){
+      skLog.textContent = '按「开始查找」：在跳表里找位置，看它怎么跳着走（跳表结构为示意）。';
+      skBtn.textContent = '▶ 开始查找（目标：score ≤ 4 的最后一个）';
+      return;
+    }
+    var s = SK[i];
+    var cur = skSvg.querySelector('.tower-group[data-node="'+s.node+'"]');
+    if(cur){ cur.classList.add('cur'); }
+    var band = skSvg.querySelector('.band[data-lv="'+s.lv+'"]');
+    if(band){ band.classList.add('on'); }
+    s.trail.forEach(function(id){
+      var e = skSvg.querySelector('#sk-'+id);
+      if(e){ e.classList.add('trail'); }
+    });
+    if(s.reject){
+      var r = skSvg.querySelector('#sk-'+s.reject);
+      if(r){ r.classList.add('reject'); }
+    }
+    skLog.textContent = s.t;
+    skBtn.textContent = (i >= SK.length-1) ? '↺ 再来一次' : '下一步 →（'+(i+1)+'/'+SK.length+'）';
+  }
+  skBtn.addEventListener('click', function(){
+    if(skIdx >= SK.length-1){ skIdx = 0; }
+    else { skIdx++; }
+    drawSk(skIdx);
+  });
+  $('#sk-reset').addEventListener('click', function(){ skIdx = -1; drawSk(-1); });
+
+  /* ---------------- quiz ---------------- */
+  var T5 = ['string','hash','list','set','zset'];
+  var QUIZ = [
+    { q:'知识库列表整页缓存：读出来直接塞给前端，不拆字段', a:'string', hint:'整块读、整块写、不拆字段', why:'string 存 JSON：项目 <code>knowledge_bases.py:69</code> 就在用。' },
+    { q:'用户资料卡：运营只改昵称，不想把整个对象读出来改完再写回', a:'hash', hint:'只改一个字段，不想整读整写', why:'hash 按 field 局部写：<code>HSET user:1 name 新昵称</code>，不会覆盖别人改的字段。' },
+    { q:'“最近浏览的 10 个知识库”：每次进来插一条，只看最新 10 条', a:'list', hint:'按插入顺序，只留最近 N 条', why:'list：<code>LPUSH recent:uid kb_id</code> + <code>LTRIM recent:uid 0 9</code>。' },
+    { q:'文档标签：“同时打了 A 和 B 两个标签的库有哪些”', a:'set', hint:'两个集合求交集，还要去重', why:'set：<code>SADD</code> 去重，<code>SINTER</code> 在 Redis 端算交集。' },
+    { q:'热门知识库排行榜：按热度从高到低取前 10', a:'zset', hint:'按分数排序、取前 N', why:'zset：score=热度，<code>ZREVRANGE hot 0 9 WITHSCORES</code> 直接拿前 10。' },
+    { q:'登录限流：60 秒内只允许 5 次', a:'zset', hint:'按时间窗口计数、按分数范围清旧', why:'zset：score=时间戳，<code>ZREMRANGEBYSCORE</code> 清窗口外 + <code>ZCARD</code> 计数（D4 老熟人）。' }
+  ];
+  (function(){
+    var box = $('#quiz');
+    box.innerHTML = QUIZ.map(function(q,qi){
+      return '<div class="qitem" data-qi="'+qi+'">'
+           +   '<div class="q">'+(qi+1)+'. '+esc(q.q)+'</div>'
+           +   '<div class="qbtns">'+T5.map(function(t){ return '<button data-t="'+t+'">'+t+'</button>'; }).join('')+'</div>'
+           +   '<div class="qfb"></div>'
+           + '</div>';
+    }).join('');
+    box.addEventListener('click', function(e){
+      var b = e.target.closest('button[data-t]');
+      if(!b){ return; }
+      var item = b.closest('.qitem');
+      if(item.classList.contains('done')){ return; }
+      var qi = +item.dataset.qi, q = QUIZ[qi];
+      var fb = item.querySelector('.qfb');
+      if(b.dataset.t === q.a){
+        b.classList.add('right');
+        item.classList.add('done');
+        fb.className = 'qfb show ok';
+        fb.innerHTML = '✓ 对 —— ' + q.why;
+      } else {
+        b.classList.add('wrong');
+        fb.className = 'qfb show no';
+        fb.innerHTML = '✗ 再想想：这个需求的关键动作是「' + esc(q.hint) + '」，不是「' + esc(b.dataset.t) + '」。';
+      }
+    });
+  })();
+
+  /* ---------------- deep link: #zset or #zset:7 ---------------- */
+  (function(){
+    var raw = (location.hash || '').replace('#','');
+    if(!raw){ return; }
+    var parts = raw.split(':');
+    var tab = parts[0];
+    if(tab && document.getElementById('panel-'+tab)){
+      goTab(tab);
+      if(parts[1] && MOUNTS[tab]){
+        var n = parseInt(parts[1], 10);
+        if(!isNaN(n)){ MOUNTS[tab].goto(n); }
+      }
+      if(parts[2] && parts[2].indexOf('sk') === 0){
+        var k = parseInt(parts[2].slice(2), 10);
+        if(!isNaN(k)){ skIdx = k; drawSk(k); }
+      }
+    }
+  })();
+})();
+</script>
+</body>
+</html>
