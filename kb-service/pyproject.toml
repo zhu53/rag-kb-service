@@ -19,6 +19,7 @@ dependencies = [
     "cryptography>=50.0.2",
     "email-validator>=2.4.0",
     "redis>=5.2",
+    "celery[redis]>=5.4",
 ]
 
 [dependency-groups]
@@ -32,14 +33,14 @@ dev = [
     "freezegun>=1.5.5",
     "respx>=0.23.1",
     "fakeredis>=2.27",
+    "lupa>=2.0",
 ]
 
 # 阶段解锁的依赖（到对应周次再取消注释）
 # W7 数据库：sqlalchemy + alembic 已启用；驱动等上真库那天再加
 # "psycopg[binary]>=3.2", "asyncpg>=0.30"
 # W10 缓存：redis>=5.2 已启用（主依赖）+ fakeredis>=2.27（dev 测试替身）
-# W11 异步任务
-# "celery[redis]>=5.4", "pypdf>=5.1"
+# W11 异步任务：celery[redis]>=5.4 已启用（主依赖）+ lupa>=2.0（dev：fakeredis 执行 EVALSHA 需要，kombu 消费/ack 用 Lua）；pypdf 留到 W12 做 PDF 解析时再加
 # W12 向量检索
 # "pgvector>=0.3.6", "openai>=1.57"
 # W13 可观测
