@@ -1,0 +1,94 @@
+from solutions import retrieve, count_keywords
+
+
+def test_retrieve_example():
+    documents = ["a cat", "cat cat", "a cat"]
+    got = retrieve(documents, "cat", 2)
+    expected = [{"content": "cat cat", "score": 2}, {"content": "a cat", "score": 1}]
+    assert got == expected
+
+
+def test_retrieve_empty_documents():
+    assert retrieve([], "cat", 2) == []
+
+
+def test_retrieve_empty_keyword():
+    assert retrieve(["a cat", "cat cat"], "", 2) == []
+
+
+def test_retrieve_top_k_zero():
+    assert retrieve(["a cat", "cat cat"], "cat", 0) == []
+
+
+def test_retrieve_top_k_negative():
+    assert retrieve(["a cat", "cat cat"], "cat", -1) == []
+
+
+def test_retrieve_top_k_larger_than_hits():
+    documents = ["a cat", "cat cat", "a cat"]
+    got = retrieve(documents, "cat", 10)
+    assert got == [
+        {"content": "cat cat", "score": 2},
+        {"content": "a cat", "score": 1},
+        {"content": "a cat", "score": 1},
+    ]
+
+
+def test_retrieve_ties_keep_input_order():
+    got = retrieve(["cat", "cat cat", "a cat"], "cat", 3)
+    assert got == [
+        {"content": "cat cat", "score": 2},
+        {"content": "cat", "score": 1},
+        {"content": "a cat", "score": 1},
+    ]
+
+
+def test_retrieve_zero_score_excluded():
+    got = retrieve(["cat", "no match"], "cat", 5)
+    assert got == [{"content": "cat", "score": 1}]
+
+
+def test_retrieve_does_not_mutate_documents():
+    documents = ["a cat", "cat cat", "a cat"]
+    before = list(documents)
+    retrieve(documents, "cat", 2)
+    assert documents == before
+
+
+def test_retrieve_is_case_sensitive():
+    assert retrieve(["CAT"], "cat", 5) == []
+
+def test_count_keywords_example():
+    got = count_keywords("cat dog cat", ["cat", "bird"])
+    assert got == {"cat": 2, "bird": 0}
+
+
+def test_count_keywords_empty_text():
+    assert count_keywords("", ["cat", "bird"]) == {"cat": 0, "bird": 0}
+
+
+def test_count_keywords_empty_keywords():
+    assert count_keywords("cat dog", []) == {}
+
+
+def test_count_keywords_duplicate_keywords():
+    assert count_keywords("cat dog cat", ["cat", "cat"]) == {"cat": 2}
+
+
+def test_count_keywords_empty_keyword_ignored():
+    assert count_keywords("cat dog", ["cat", ""]) == {"cat": 1}
+
+
+def test_count_keywords_case_sensitive():
+    assert count_keywords("CAT cat", ["cat"]) == {"cat": 1}
+
+
+def test_count_keywords_non_overlapping():
+    assert count_keywords("aaaa", ["aa"]) == {"aa": 2}
+
+
+def test_count_keywords_does_not_mutate_keywords():
+    keywords = ["cat", "bird"]
+    before = list(keywords)
+    count_keywords("cat dog cat", keywords)
+    assert keywords == before
