@@ -5,7 +5,7 @@
 
 import pytest
 
-from solutions import split_text, top_words
+from solutions import JobQueue, split_text, top_words
 
 
 def test_split_text_example():
@@ -139,3 +139,134 @@ def test_top_words_n_zero_with_text_returns_empty_list_type():
     """契约·n<=0 的返回值是空 list（不是 None）。"""
     got = top_words("a b", 0)
     assert got == [] and isinstance(got, list)
+
+
+# ---- JobQueue 矩阵（打中契约哪条写在 docstring）----
+
+
+def test_job_queue_new_instance_is_empty():
+    """契约·构造：新实例 pending 为空，排队为空（dequeue 抛 IndexError）。"""
+    q = JobQueue()
+    assert q.pending() == []
+    with pytest.raises(IndexError):
+        q.dequeue()
+
+
+def test_job_queue_fifo_order():
+    """契约·dequeue 取最早入队的那条（FIFO）。"""
+    q = JobQueue()
+    for name in ("a", "b", "c"):
+        q.enqueue(name)
+    assert [q.dequeue(), q.dequeue(), q.dequeue()] == ["a", "b", "c"]
+
+
+def test_job_queue_dequeue_moves_to_pending_in_order():
+    """契约·dequeue 后进 pending，按 dequeue 的先后顺序排。"""
+    q = JobQueue()
+    for name in ("a", "b", "c"):
+        q.enqueue(name)
+    q.dequeue()
+    q.dequeue()
+    assert q.pending() == ["a", "b"]
+
+
+def test_job_queue_dequeue_empty_after_drained():
+    """契约·队列被取空后再 dequeue -> IndexError（不是取走就丢，也不是返回 None）。"""
+    q = JobQueue()
+    q.enqueue("only")
+    assert q.dequeue() == "only"
+    with pytest.raises(IndexError):
+        q.dequeue()
+
+
+def test_job_queue_ack_removes_from_pending():
+    """契约·ack 把 job 从 pending 删掉；其他 pending 不动。"""
+    q = JobQueue()
+    q.enqueue("a")
+    q.enqueue("b")
+    q.dequeue()
+    q.dequeue()
+    q.ack("a")
+    assert q.pending() == ["b"]
+    q.ack("b")
+    assert q.pending() == []
+
+
+def test_job_queue_ack_unknown_raises_key_error():
+    """契约·ack 一个不在 pending 的名字 -> KeyError（两点：完全没见过 / 还在排队没 dequeue）。"""
+    q = JobQueue()
+    with pytest.raises(KeyError):
+        q.ack("ghost")
+    q.enqueue("waiting")
+    with pytest.raises(KeyError):
+        q.ack("waiting")   # 还在排队，不在 pending
+
+
+def test_job_queue_ack_twice_raises_key_error():
+    """契约·同一条 ack 两次：第二次 pending 里已没有它 -> KeyError。"""
+    q = JobQueue()
+    q.enqueue("a")
+    q.dequeue()
+    q.ack("a")
+    with pytest.raises(KeyError):
+        q.ack("a")
+
+
+def test_job_queue_duplicate_names_ack_removes_earliest():
+    """契约·重名：pending 保留两条；ack 一次只删最早那条，其余还在。"""
+    q = JobQueue()
+    q.enqueue("a")
+    q.enqueue("a")
+    q.enqueue("b")
+    q.dequeue()
+    q.dequeue()
+    q.dequeue()
+    assert q.pending() == ["a", "a", "b"]
+    q.ack("a")
+    assert q.pending() == ["a", "b"]
+    q.ack("a")
+    assert q.pending() == ["b"]
+
+
+def test_job_queue_duplicate_names_pending_keeps_both():
+    """契约·重名：pending 是 list 语义（可重复），不是 set/dict 去重。"""
+    q = JobQueue()
+    q.enqueue("x")
+    q.enqueue("x")
+    q.dequeue()
+    q.dequeue()
+    assert q.pending() == ["x", "x"]
+
+
+def test_job_queue_pending_returns_copy():
+    """契约·pending() 返回副本：改返回的列表、甚至改里面的元素都不影响队列内部。"""
+    q = JobQueue()
+    q.enqueue("a")
+    q.dequeue()
+    snapshot = q.pending()
+    snapshot.append("injected")
+    snapshot.clear()
+    assert q.pending() == ["a"]
+
+
+def test_job_queue_instances_are_isolated():
+    """契约·隔离：两个实例互不影响。"""
+    q1 = JobQueue()
+    q2 = JobQueue()
+    q1.enqueue("only-in-q1")
+    q1.dequeue()
+    assert q1.pending() == ["only-in-q1"]
+    assert q2.pending() == []
+    with pytest.raises(IndexError):
+        q2.dequeue()
+
+
+def test_job_queue_enqueue_after_drain():
+    """契约·取空之后还能继续 enqueue / dequeue / ack，状态机没卡死。"""
+    q = JobQueue()
+    q.enqueue("a")
+    q.dequeue()
+    q.ack("a")
+    q.enqueue("b")
+    assert q.dequeue() == "b"
+    assert q.pending() == ["b"]

@@ -1,4 +1,5 @@
-from solutions import retrieve, count_keywords, split_text, top_words
+import pytest
+from solutions import retrieve, count_keywords, split_text, top_words, JobQueue
 
 
 def test_retrieve_example():
@@ -107,3 +108,21 @@ def test_top_words_empty_text():
 
 def test_top_words_n_empty_text():
     assert top_words("the cat and the dog the", 0) == []
+
+def test_job_queue_example():
+    q = JobQueue()
+    q.enqueue("job-1")
+    q.enqueue("job-2")
+    q.enqueue("job-3")
+
+    q.dequeue()  # "job-1"
+    q.pending()  # ["job-1"]
+    assert q.pending() == ["job-1"]
+    q.dequeue()  # "job-2"
+    q.ack("job-1")
+    q.pending()  # ["job-2"]
+    q.ack("job-2")
+    q.pending()  # []
+    q.dequeue()  # "job-3"
+    with pytest.raises(IndexError):
+        q.dequeue()

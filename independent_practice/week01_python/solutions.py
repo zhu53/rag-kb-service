@@ -1,5 +1,7 @@
 from typing import Any
 
+from collections import deque
+
 def retrieve(documents:list[str], keyword:str, top_k:int) -> list[dict[str, Any]]:
     if keyword == "" or top_k <= 0:
         return []
@@ -51,3 +53,26 @@ def top_words(text: str, n: int):
 
     items = sorted(counts.items(), key=lambda x: x[1], reverse=True)
     return items[:n]
+
+class JobQueue:
+    def __init__(self):
+        self._jobs = deque()
+        self._pending = deque()
+
+    def enqueue(self, job: str):
+        self._jobs.append(job)
+
+    def dequeue(self)->str:
+        if not self._jobs:
+            raise IndexError("No jobs queued")
+        job = self._jobs.popleft()
+        self._pending.append(job)
+        return job
+
+    def ack(self, job: str) -> None:
+        if job not in self._pending:
+            raise KeyError("Job not found")
+        self._pending.remove(job)
+
+    def pending(self) -> list[str]:
+        return list(self._pending)
