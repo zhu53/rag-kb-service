@@ -21,3 +21,33 @@ def count_keywords(text:str, keywords:list[str]) -> dict[str, int]:
             results[keyword] = results.get(keyword, 0) + num
 
     return results
+
+def split_text(text:str, chunk_size:int, overlap:int) -> list[str]:
+    if chunk_size <= 0 or overlap < 0:
+        raise ValueError("chunk_size and overlap must be positive")
+    if overlap >= chunk_size:
+        raise ValueError("overlap must be less than chunk_size")
+    results: list[str] = []
+    step: int = chunk_size-overlap
+    for i in range(0, len(text), step):
+        chunk = text[i:i+chunk_size].strip()
+        if chunk:
+            results.append(chunk)
+        if i+chunk_size >= len(text):
+            break
+    return results
+
+def top_words(text: str, n: int):
+    if not isinstance(text, str) or n <= 0:
+        return []
+
+    words = text.lower().split()
+    if not words:
+        return []
+
+    counts = {}
+    for word in words:
+        counts[word] = counts.get(word, 0) + 1
+
+    items = sorted(counts.items(), key=lambda x: x[1], reverse=True)
+    return items[:n]

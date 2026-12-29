@@ -1,4 +1,4 @@
-from solutions import retrieve, count_keywords
+from solutions import retrieve, count_keywords, split_text, top_words
 
 
 def test_retrieve_example():
@@ -92,3 +92,18 @@ def test_count_keywords_does_not_mutate_keywords():
     before = list(keywords)
     count_keywords("cat dog cat", keywords)
     assert keywords == before
+
+def test_split_text_example():
+    assert split_text("abcdefg", 3, 1) == ["abc", "cde", "efg"]
+
+def test_split_text_empty_text():
+    assert split_text("ab    cd", 2, 0) == ["ab", "cd"]
+
+def test_top_words_example():
+    assert top_words("the cat and the dog the bird", 2) == [("the", 3), ("cat", 1)]
+
+def test_top_words_empty_text():
+    assert top_words("", 2) == []
+
+def test_top_words_n_empty_text():
+    assert top_words("the cat and the dog the", 0) == []
