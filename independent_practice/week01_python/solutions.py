@@ -1,3 +1,4 @@
+import re
 from collections import deque
 from typing import Any
 
@@ -75,3 +76,6 @@ class JobQueue:
 
     def pending(self) -> list[str]:
         return list(self._pending)
+
+def normalize_spaces(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip()

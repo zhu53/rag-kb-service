@@ -1,5 +1,6 @@
 import pytest
 from solutions import retrieve, count_keywords, split_text, top_words, JobQueue
+from solutions import normalize_spaces
 
 
 def test_retrieve_example():
@@ -126,3 +127,14 @@ def test_job_queue_example():
     q.dequeue()  # "job-3"
     with pytest.raises(IndexError):
         q.dequeue()
+
+def test_normalize_spaces_example():
+    got = normalize_spaces("  Hello    world\t\nfrom   Python")
+    expected = "Hello world from Python"
+    assert got == expected
+
+def test_normalize_spaces_empty_text():
+    assert normalize_spaces(" \t\n ") == ""
+
+def test_normalize_spaces_no_spaces():
+    assert normalize_spaces("one") == "one"
