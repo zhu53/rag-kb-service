@@ -1,6 +1,5 @@
-from typing import Any
-
 from collections import deque
+from typing import Any
 
 def retrieve(documents:list[str], keyword:str, top_k:int) -> list[dict[str, Any]]:
     if keyword == "" or top_k <= 0:
@@ -9,7 +8,7 @@ def retrieve(documents:list[str], keyword:str, top_k:int) -> list[dict[str, Any]
     for document in documents:
         num = document.count(keyword)
         if num > 0:
-            results.append({"content": document, "score": num})
+            results.append({"content": document, "score": num}                                                                                                                                                                                                                                                                                                                                                                                                                                                                            )
 
     results = sorted(results, key=lambda x: x["score"], reverse=True)
     return results[:top_k]
@@ -39,7 +38,7 @@ def split_text(text:str, chunk_size:int, overlap:int) -> list[str]:
             break
     return results
 
-def top_words(text: str, n: int):
+def top_words(text: str, n: int) -> list[tuple[str, int]]:
     if not isinstance(text, str) or n <= 0:
         return []
 
@@ -47,7 +46,7 @@ def top_words(text: str, n: int):
     if not words:
         return []
 
-    counts = {}
+    counts: dict[str, int] = {}
     for word in words:
         counts[word] = counts.get(word, 0) + 1
 
@@ -55,14 +54,14 @@ def top_words(text: str, n: int):
     return items[:n]
 
 class JobQueue:
-    def __init__(self):
-        self._jobs = deque()
-        self._pending = deque()
+    def __init__(self) -> None:
+        self._jobs: deque[str] = deque()
+        self._pending: deque[str] = deque()
 
-    def enqueue(self, job: str):
+    def enqueue(self, job: str) -> None:
         self._jobs.append(job)
 
-    def dequeue(self)->str:
+    def dequeue(self) -> str:
         if not self._jobs:
             raise IndexError("No jobs queued")
         job = self._jobs.popleft()
